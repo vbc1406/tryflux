@@ -79,3 +79,16 @@ Price, context window, max output and capability flags come from the vendor page
 - `gemini-3.6-flash`: listed at $0.75 / $3.75 (rising to $1.50 / $7.50 on 2027-01-01); the model page was not read.
 - `claude-opus-4-8` ($5 / $25), Fable 5, Mythos 5 / 5.1: on the pricing page; not checked for API availability.
 - `mistral-large-4` (public preview since 2026-10-06, $1.36 / $4.18, 1M context): the exact API id and max output are not stated.
+
+## 2026-11-05: Mistral rating deltas (nothing else changed)
+
+The 2026-10-25 refresh left the Mistral ratings alone (no primary-source numbers then). Third-party leaderboard
+numbers (Vals AI, Artificial Analysis) were used for these five cells only; the Anthropic/OpenAI/Google ratings
+were deliberately NOT touched (already ordered from vendor numbers; `test_catalog_sanity.py` pins that).
+
+| Model | Cell | Old -> new | Evidence |
+|---|---|---|---|
+| mistral-medium-3.5 | code_review | 0.78 -> 0.76 | SWE-bench 66.4% on Vals (vendor claims 77.6% Verified); Haiku 4.5 (73.3%) is 0.80 |
+| mistral-medium-3.5 | analysis, classification | 0.82 -> 0.79, 0.84 -> 0.82 | MMLU-Pro 75.3% on Vals, below Mistral Large 3's 79.8% |
+| mistral-large-3 | code_review | 0.70 -> 0.62 | SWE-bench 41.4% on Vals; AA Coding Index 20.1 |
+| mistral-small-4 | code_generation | 0.75 -> 0.80 | Mistral (vendor) says it beats gpt-oss-120b on LiveCodeBench; AA Coding Index 26.6 > Large 3's 20.1. Low confidence |
