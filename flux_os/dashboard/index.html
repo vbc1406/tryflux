@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>flux-os</title>
+<link rel="stylesheet" href="/dashboard/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="mark" aria-hidden="true"></span>flux-os <span class="ver" id="ver"></span></div>
+  <div class="top-status" id="top-status">Connecting…</div>
+  <div class="top-actions">
+    <label class="live"><input type="checkbox" id="live" checked> Live</label>
+    <span class="updated" id="updated"></span>
+  </div>
+</header>
+
+<div class="keybar" id="keybar" hidden>
+  <form id="keyform">
+    <span>This router is protected by an API key. Enter <code>FLUX_OS_API_KEY</code> to see its data.</span>
+    <input type="password" id="keyinput" autocomplete="off" placeholder="FLUX_OS_API_KEY" aria-label="flux-os API key">
+    <button type="submit">Connect</button>
+    <span class="hint">Kept for this tab only.</span>
+  </form>
+</div>
+
+<main>
+  <section class="overview">
+    <div class="spend">
+      <div class="label">Spent this month</div>
+      <div class="hero" id="month-spend">–</div>
+      <div class="budget">
+        <div class="budget-bar" id="budget-bar"><span class="fill" id="budget-fill"></span><span class="proj" id="budget-proj"></span></div>
+        <div class="budget-text" id="budget-text"></div>
+        <form class="budget-edit" id="budget-form">
+          <label for="budget-input">Monthly budget</label>
+          <span class="money-input">$<input id="budget-input" inputmode="decimal" placeholder="none"></span>
+          <button type="submit">Set</button>
+        </form>
+      </div>
+    </div>
+    <dl class="tiles">
+      <div class="tile"><dt>Today</dt><dd id="t-today">–</dd><div class="sub" id="t-today-sub"></div></div>
+      <div class="tile"><dt>Requests this month</dt><dd id="t-req">–</dd><div class="sub" id="t-req-sub"></div></div>
+      <div class="tile"><dt>Failed requests</dt><dd id="t-err">–</dd><div class="sub" id="t-err-sub"></div></div>
+      <div class="tile"><dt>Saved by fallback</dt><dd id="t-rr">–</dd><div class="sub">Requests that hit an error and still got an answer from another model</div></div>
+    </dl>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>Providers</h2>
+      <p>Only providers with an API key are routed to. Pause one to send its traffic to the others; it resumes on restart.</p>
+    </div>
+    <table class="grid providers">
+      <thead><tr>
+        <th>Provider</th><th>Key</th><th>Routing</th><th>Health, last 20 calls</th>
+        <th class="num">Requests</th><th class="num">Tokens in / out</th><th class="num">Spend</th><th class="share-col">Share of spend</th>
+      </tr></thead>
+      <tbody id="providers"></tbody>
+    </table>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>Daily spend</h2>
+      <p id="daily-note">Last 14 days, by provider.</p>
+      <button class="link" id="daily-toggle" type="button">Show table</button>
+    </div>
+    <div class="chart-wrap">
+      <div class="legend" id="legend"></div>
+      <div class="chart" id="chart"></div>
+      <div class="tooltip" id="tooltip" role="status" hidden></div>
+      <table class="grid daily-table" id="daily-table" hidden></table>
+    </div>
+  </section>
+
+  <div class="two">
+    <section>
+      <div class="section-head"><h2>Recent requests</h2></div>
+      <table class="grid recent">
+        <thead><tr><th>Time</th><th>Answered by</th><th class="num">Tokens</th><th class="num">Cost</th><th class="num">Time taken</th></tr></thead>
+        <tbody id="recent"></tbody>
+      </table>
+    </section>
+    <section>
+      <div class="section-head"><h2>Errors</h2><p>Failed calls to a provider. Most are recovered by trying another model.</p></div>
+      <table class="grid errors">
+        <thead><tr><th>Time</th><th>Model</th><th>Status</th><th>Outcome</th></tr></thead>
+        <tbody id="errors"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <section>
+    <div class="section-head"><h2>Spend by model</h2><p>This month.</p></div>
+    <table class="grid models">
+      <thead><tr><th>Model</th><th>Provider</th><th class="num">Requests</th><th class="num">Failed</th><th class="num">Tokens in / out</th><th class="num">Avg time</th><th class="num">Spend</th></tr></thead>
+      <tbody id="models"></tbody>
+    </table>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>Route preview</h2>
+      <p>See which model a prompt would go to, and the fallback order, with the keys and pauses above. Nothing is sent to a model.</p>
+    </div>
+    <form class="preview" id="preview-form">
+      <textarea id="pv-prompt" rows="3" placeholder="Paste a prompt, e.g. Refactor this function and add tests">Email each attendee the action items assigned to them in today's meeting.</textarea>
+      <div class="pv-row">
+        <label>Mode
+          <select id="pv-mode"><option value="auto">auto</option><option value="flux-cheap">cheap</option><option value="flux-fast">fast</option></select>
+        </label>
+        <label>Tools offered <input id="pv-tools" placeholder="none" value="get_meeting_notes, send_email"></label>
+        <button type="submit">Preview</button>
+      </div>
+    </form>
+    <div class="pv-result" id="pv-result"></div>
+  </section>
+</main>
+
+<footer>
+  <span id="foot-since"></span>
+  <span>Costs use list prices from the catalog; cached-input and batch discounts are not applied.</span>
+</footer>
+
+<script src="/dashboard/app.js"></script>
+</body>
+</html>

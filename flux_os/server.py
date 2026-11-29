@@ -21,10 +21,11 @@ import uuid
 from collections import OrderedDict
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from importlib import resources
 from typing import Any
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, Response, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from starlette.requests import ClientDisconnect
 
 from ._version import __version__
@@ -316,6 +317,96 @@ def create_app(
         except _MALFORMED as exc:
             return _openai_error(400, str(_malformed(exc)))
         return JSONResponse(decision.as_dict())
+
+    # ── local dashboard ─────────────────────────────────────────────────────
+    # The page and its assets carry no data; everything it shows comes from /v1/flux/*, which sits
+    # behind the same API key (or loopback guard) as the rest of the API.
+    _assets = {
+        "app.js": "text/javascript; charset=utf-8",
+        "app.css": "text/css; charset=utf-8",
+    }
+
+    def _asset(name: str) -> str:
+        return resources.files("flux_os").joinpath("dashboard", name).read_text(encoding="utf-8")
+
+    @app.get("/dashboard", include_in_schema=False)
+    @app.get("/dashboard/", include_in_schema=False)
+    async def dashboard() -> Response:
+        return HTMLResponse(_asset("index.html"), headers={"cache-control": "no-store"})
+
+    @app.get("/dashboard/{name}", include_in_schema=False)
+    async def dashboard_asset(name: str) -> Response:
+        if name not in _assets:
+            return _openai_error(404, "not found")
+        return Response(_asset(name), media_type=_assets[name], headers={"cache-control": "no-store"})
+
+    @app.get("/v1/flux/status")
+    async def flux_status() -> dict[str, Any]:
+        routable = {m.id for m in flux.catalog.available()}
+        cooling = flux.cooling()
+        in_catalog = {m.provider for m in flux.catalog.models}
+        providers = []
+        for name, prov in flux.catalog.providers.items():
+            if name not in in_catalog and not (prov.requires_key and prov.configured):
+                continue  # pin-only providers (ollama, deepseek, ...) show up only once given a key
+            models = [m for m in flux.catalog.models if m.provider == name]
+            providers.append(
+                {
+                    "name": name,
+                    "has_key": prov.configured and prov.requires_key,
+                    "paused": prov.paused,
+                    "in_auto": name in in_catalog,
+                    "models": [
+                        {
+                            "id": m.id,
+                            "routable": m.id in routable,
+                            "disabled": not m.enabled,
+                            "tools": m.tools,
+                            "input_cost": m.input_cost,
+                            "output_cost": m.output_cost,
+                            "cooling_s": cooling.get(m.id),
+                        }
+                        for m in models
+                    ],
+                }
+            )
+        budget = os.environ.get("FLUX_OS_MONTHLY_BUDGET")
+        return {
+            "version": __version__,
+            "providers": providers,
+            "routable_models": len(routable),
+            "default_mode": flux.router.default_mode,
+            "monthly_budget": float(budget) if budget else None,
+            "usage_file": bool(flux.usage.path),
+            "settings": {
+                "max_attempts": flux.max_attempts,
+                "rate_limit_cooldown_s": flux.cooldown_s,
+                "action_tool_bar": flux.router.action_tool_bar,
+                "quality_tolerance": flux.router.quality_tolerance,
+            },
+        }
+
+    @app.get("/v1/flux/usage")
+    async def flux_usage() -> dict[str, Any]:
+        return flux.usage.summary()
+
+    @app.post("/v1/flux/providers/{name}")
+    async def flux_pause(name: str, request: Request) -> Response:
+        prov = flux.catalog.providers.get(name)
+        if prov is None:
+            return _openai_error(404, f"unknown provider '{name}'")
+        try:
+            body = await read_json(request)
+        except _MALFORMED as exc:
+            return _openai_error(400, str(_malformed(exc)))
+        if not isinstance(body.get("paused"), bool):
+            return _openai_error(400, 'body must be {"paused": true|false}')
+        prov.paused = body["paused"]
+        print(
+            f"flux-os: provider {name} {'paused' if prov.paused else 'resumed'} from the dashboard",
+            file=sys.stderr,
+        )
+        return JSONResponse({"name": name, "paused": prov.paused})
 
     # ── OpenAI Chat Completions ─────────────────────────────────────────────
     @app.post("/v1/chat/completions")
