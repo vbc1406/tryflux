@@ -1,9 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-11-29)
 
 ### Added
+- `benchmarks/n8n-email-agent/`: the live n8n agent benchmark behind the numbers below, with its results.
+- Release workflow: a `v*` tag builds the package, creates the GitHub release, and (once enabled) publishes to PyPI.
 - Local dashboard at `/dashboard`: spend by provider and model, monthly budget and projection, provider keys and a pause switch, per-provider health, errors and whether a fallback recovered them, recent requests with their fallback chain, and a route preview. Backed by `/v1/flux/status`, `/v1/flux/usage` and `POST /v1/flux/providers/{name}`; optional `FLUX_OS_USAGE_FILE` and `FLUX_OS_MONTHLY_BUDGET`.
+
+### Security
+- Request-size cap now counts bytes when a request is chunked even if it also sends `Content-Length` (h11).
+- A provider key containing a control character is refused with a clear error instead of being echoed by an HTTP library error.
+- Model names with C1 controls, zero-width or bidi marks, or Unicode line separators are rejected (they reached operator logs).
+- Oversized unknown `tool_call_id`s are kept as a hash, so the cache is bounded in bytes, not only entries.
+- `previous_response_id` follow-ups no longer modify the stored history turn.
+- `docker-compose.yml` passes `FLUX_OS_DISABLE` / `FLUX_OS_ONLY_MODELS` and the new settings through.
 
 ### Fixed (agent workflows, found in a live n8n benchmark on 2026-11-29)
 - **Gemini could not continue a tool loop another model started.** After a reroute (for example from gpt-oss after a Groq 429) Gemini 3 answered 400 "Function call is missing a thought_signature" 48 times out of 48. Assistant steps Gemini did not produce now carry Google's documented placeholder signature (`skip_thought_signature_validator`); Gemini's own signed steps are unchanged.

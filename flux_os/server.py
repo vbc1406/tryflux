@@ -206,7 +206,8 @@ def create_app(
     @app.middleware("http")
     async def body_limit(request: Request, call_next: Any) -> Response:
         content_length = request.headers.get("content-length")
-        if content_length is not None:
+        chunked = "chunked" in request.headers.get("transfer-encoding", "").lower()
+        if content_length is not None and not chunked:
             try:
                 too_big = int(content_length) > max_body_bytes
             except ValueError:

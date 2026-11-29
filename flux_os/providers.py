@@ -255,6 +255,15 @@ class Upstream:
     def _headers(self, provider: Provider) -> dict[str, str]:
         headers = {"content-type": "application/json", "user-agent": f"flux-os/{__version__}"}
         key = provider.resolve_key()
+        if key and any(ord(c) < 32 or ord(c) == 127 for c in key):
+            # h11 would raise "Illegal header value b'<the key>'"; never let the key reach an error message
+            raise ProviderError(
+                f"the API key for provider '{provider.name}' contains a control character (check for a stray "
+                "newline or quote in your environment)",
+                status=500,
+                retryable=True,
+                provider=provider.name,
+            )
         if provider.style == "anthropic":
             headers["anthropic-version"] = "2023-06-01"
             if key:

@@ -5,7 +5,7 @@
 **Send every LLM request to the cheapest model that can actually handle it.**
 
 A drop-in router for the OpenAI and Anthropic APIs. Works with agents and wrappers,
-as a proxy or a Python library. No dashboard, no database, no setup.
+as a proxy or a Python library, with a local spend and health dashboard. No database, no setup.
 
 [![CI](https://github.com/vbc1406/tryflux/actions/workflows/ci.yml/badge.svg)](https://github.com/vbc1406/tryflux/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue)
@@ -32,6 +32,7 @@ is **rerouted** to the next-best model, on a different provider first.
 
 - **Zero code changes.** Point your OpenAI or Anthropic client at flux-os and set `model="auto"`.
 - **Agent tool calls.** Tool calls, streaming tool calls, and multi-turn tool loops are covered by tests against mocked OpenAI-compatible and Anthropic upstreams, plus a Gemini tool-loop test. GPT-5.6/6.x tool calls (sent over OpenAI's Responses API) are also checked live in `tests/test_live_openai_tools.py`.
+- **Tested on a real agent.** An n8n AI agent that reads meeting notes and emails people, run 120 times against live providers and graded automatically: 101/120 correct, 10/10 on the trap-laden task in `auto` mode, no failed requests. [Rerun it yourself](benchmarks/n8n-email-agent/).
 - **Three API formats in, any provider out.** Chat Completions, the Responses API and Anthropic Messages, translated to OpenAI, Anthropic, Gemini, Groq or Mistral, which `auto` routes across. DeepSeek, OpenRouter and Ollama are reachable only by pinning `provider/model` (for example `deepseek/deepseek-chat`). To send flux-os's OpenAI traffic to another OpenAI-compatible server, set `OPENAI_BASE_URL` (or `OLLAMA_BASE_URL` for Ollama) before starting `flux-os serve`.
 - **Fast.** Pure-Python heuristics, no LLM in the decision path, typically 0.1 to 0.5 ms per decision for short prompts, growing with prompt length (about 10 ms at 20 KB).
 
@@ -40,6 +41,7 @@ is **rerouted** to the next-best model, on a different provider first.
 ```bash
 python3 --version   # needs 3.10 or newer (macOS ships 3.9: install a newer Python, or use `uvx`)
 pip install "git+https://github.com/vbc1406/tryflux"
+# or, without installing: uvx --from git+https://github.com/vbc1406/tryflux flux-os route --all "hi"
 
 # See what it would do. No API keys needed for this:
 flux-os route --all "Prove that there are infinitely many primes"
@@ -178,11 +180,15 @@ for the whole server with `FLUX_OS_DEFAULT_MODE`.
 
 `flux-os serve` also serves a local dashboard at **http://localhost:8000/dashboard**:
 
+![flux-os dashboard: spend, budget and per-provider keys, pause switches and health](docs/images/dashboard-overview.jpg)
+
 - spend this month and today, per provider and per model, with a monthly budget and a month-end projection
 - which providers have a key (only those are routed to) and a switch to pause one, so its traffic moves to the others until you resume it or restart
 - each provider's last 20 calls, rate-limit cooldowns, every failed call and whether a fallback recovered it
 - recent requests with their fallback chain (`gpt-oss-120b 429 -> gemini-4-hydrogen`)
 - a route preview that shows where a prompt would go and its fallback order, without calling a model
+
+![Recent requests with their fallback chain, and errors marked recovered or failed](docs/images/dashboard-requests.jpg)
 
 The page itself holds no data; it reads `/v1/flux/status` and `/v1/flux/usage`, which need `FLUX_OS_API_KEY`
 when one is set (the page asks for it and keeps it for the tab only). Costs use catalog list prices and are an
