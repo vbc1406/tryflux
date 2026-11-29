@@ -95,6 +95,27 @@ def _without_extra_content(message: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+# Google's documented placeholder for function calls Gemini did not generate (history carried over
+# from another model). Without it Gemini 3 answers 400 "Function call is missing a thought_signature".
+GEMINI_FOREIGN_SIGNATURE = "skip_thought_signature_validator"
+
+
+def _with_foreign_signatures(message: dict[str, Any]) -> dict[str, Any]:
+    """Give an assistant step that no Gemini model produced (none of its tool calls carries
+    ``extra_content``) Google's placeholder signature, so a tool loop that started on another
+    provider can continue on Gemini. Gemini's own steps, signed on the first call only, are left as they are."""
+    calls = message.get("tool_calls") if message.get("role") == "assistant" else None
+    if not isinstance(calls, list) or not calls:
+        return message
+    if any(isinstance(c, dict) and c.get("extra_content") for c in calls):
+        return message
+    sig = {"google": {"thought_signature": GEMINI_FOREIGN_SIGNATURE}}
+    return {
+        **message,
+        "tool_calls": [{**c, "extra_content": sig} if isinstance(c, dict) else c for c in calls],
+    }
+
+
 def _retryable(status: int, text: str) -> bool:
     if status in (400,):
         lowered = text.lower()
@@ -201,6 +222,8 @@ class Upstream:
             body.setdefault("max_completion_tokens", body.pop("max_tokens"))
         if provider.name != "google":
             body["messages"] = [_without_extra_content(m) for m in body["messages"]]
+        else:
+            body["messages"] = [_with_foreign_signatures(m) for m in body["messages"]]
         for p in model.drop_params:
             body.pop(p, None)
         if not body.get("tools"):

@@ -204,3 +204,47 @@ async def test_chat_path_unchanged(client, gem) -> None:
         },
     )
     assert r2.status_code == 200
+
+
+# ── a tool loop started on another provider continues on Gemini ──────────────────────────────────
+def test_foreign_tool_calls_get_googles_placeholder_signature() -> None:
+    # Gemini 3 answers 400 "Function call is missing a thought_signature" when the history holds
+    # tool calls another model made (a reroute from gpt-oss, a pinned switch). Google documents
+    # "skip_thought_signature_validator" for exactly this case.
+    from flux_os.catalog import builtin_providers
+    from flux_os.providers import GEMINI_FOREIGN_SIGNATURE, Upstream
+
+    catalog = Catalog.load()
+    google = builtin_providers()["google"]
+    foreign = {
+        "role": "assistant",
+        "content": None,
+        "tool_calls": [
+            {"id": "fc_1", "type": "function", "function": {"name": "get_weather", "arguments": "{}"}},
+            {"id": "fc_2", "type": "function", "function": {"name": "get_weather", "arguments": "{}"}},
+        ],
+    }
+    own = {**foreign, "tool_calls": [CALLS[0], CALLS[1]]}  # Gemini's own step: first call signed
+    req = {
+        "model": "x",
+        "messages": [
+            {"role": "user", "content": "hi"},
+            foreign,
+            {"role": "tool", "tool_call_id": "fc_1", "content": "1"},
+            {"role": "tool", "tool_call_id": "fc_2", "content": "2"},
+            own,
+            {"role": "tool", "tool_call_id": "call_1", "content": "3"},
+            {"role": "tool", "tool_call_id": "call_2", "content": "4"},
+        ],
+        "tools": [{"type": "function", "function": {"name": "get_weather", "parameters": {}}}],
+    }
+    body = Upstream()._openai_body(req, catalog.get(GEMINI), google)
+    sent_foreign, sent_own = body["messages"][1]["tool_calls"], body["messages"][4]["tool_calls"]
+    for tc in sent_foreign:
+        assert tc["extra_content"]["google"]["thought_signature"] == GEMINI_FOREIGN_SIGNATURE
+    assert sent_own[0]["extra_content"]["google"]["thought_signature"] == SIG  # real one kept
+    assert "extra_content" not in sent_own[1]  # Gemini's own unsigned parallel call left alone
+    # other providers never see the field
+    groq = builtin_providers()["groq"]
+    body = Upstream()._openai_body(req, catalog.get("gpt-oss-120b"), groq)
+    assert all("extra_content" not in tc for m in body["messages"] for tc in m.get("tool_calls") or [])
