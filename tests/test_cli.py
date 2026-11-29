@@ -22,7 +22,7 @@ def test_route_text_with_keys(keys: None, capsys: pytest.CaptureFixture[str]) ->
 def test_models_listing(keys: None, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["models"]) == 0
     out = capsys.readouterr().out
-    assert "claude-sonnet-5" in out and "gpt-5-mini" in out
+    assert "claude-sonnet-5" in out and "gpt-6-luna" in out
 
 
 def test_models_without_keys(capsys: pytest.CaptureFixture[str]) -> None:

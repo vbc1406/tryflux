@@ -31,7 +31,7 @@ difficulty, tools, images, JSON mode, context size), sets a quality bar, and pic
 is **rerouted** to the next-best model, on a different provider first.
 
 - **Zero code changes.** Point your OpenAI or Anthropic client at flux-os and set `model="auto"`.
-- **Agent tool calls.** Tool calls, streaming tool calls, and multi-turn tool loops are covered by tests against mocked OpenAI-compatible and Anthropic upstreams, plus a Gemini tool-loop test. They have not been checked against each provider's live API, and six GPT-5.6/6.x models are excluded from tool requests (see Known limits).
+- **Agent tool calls.** Tool calls, streaming tool calls, and multi-turn tool loops are covered by tests against mocked OpenAI-compatible and Anthropic upstreams, plus a Gemini tool-loop test. GPT-5.6/6.x tool calls (sent over OpenAI's Responses API) are also checked live in `tests/test_live_openai_tools.py`.
 - **Three API formats in, any provider out.** Chat Completions, the Responses API and Anthropic Messages, translated to OpenAI, Anthropic, Gemini, Groq or Mistral, which `auto` routes across. DeepSeek, OpenRouter and Ollama are reachable only by pinning `provider/model` (for example `deepseek/deepseek-chat`). To send flux-os's OpenAI traffic to another OpenAI-compatible server, set `OPENAI_BASE_URL` (or `OLLAMA_BASE_URL` for Ollama) before starting `flux-os serve`.
 - **Fast.** Pure-Python heuristics, no LLM in the decision path, typically 0.1 to 0.5 ms per decision for short prompts, growing with prompt length (about 10 ms at 20 KB).
 
@@ -46,10 +46,10 @@ flux-os route --all "Prove that there are infinitely many primes"
 ```
 
 ```text
-model:       gpt-6-luna  (openai)
+model:       gpt-6.1-terra  (openai)
 task:        reasoning   complexity 0.55   quality bar 0.84
-est. cost:   $0.000501
-reroute to:  gpt-oss-120b, gpt-5.6-luna, gemini-3.1-flash-lite
+est. cost:   $0.005014
+reroute to:  gemini-4-hydrogen, gpt-6.2-sol, gpt-6.1-sol
 ```
 
 With no keys set, flux-os ranks the whole catalog. Once you set keys it only considers models you can
@@ -137,7 +137,7 @@ request ─► classify ─► filter ─► quality bar ─► rank ─► call
 
 1. **Classify.** Task type (`code_generation`, `code_review`, `reasoning`, `analysis`, `creative_writing`, `summarization`, `extraction`, `translation`, `classification`, `simple_qa`, `conversation`, ...) and a 0–1 complexity score from signals like constraints, math, domain difficulty, multi-part questions, and prompt length.
 2. **Filter.** Only models whose provider has a key, and that support what the request needs: tools, images, JSON mode, and a large enough context window.
-3. **Set a bar.** Harder requests need higher-rated models. Tool-calling agent steps use a bar of at least 0.80 (and are scored on the average of the task and function-calling ratings). The `FLUX_OS_QUALITY_TOLERANCE` band (default 0.02) applies on top.
+3. **Set a bar.** Harder requests need higher-rated models. Tool-calling agent steps use a bar of at least 0.80 (and are scored on the average of the task and function-calling ratings), raised to 0.88 when a tool's name says it acts on the world (`send_email`, `delete_record`, `create_invoice`, ...; names starting with a read verb such as `get_` or `search_` don't count), because cheap models in a live benchmark repeated already-done actions. The `FLUX_OS_QUALITY_TOLERANCE` band (default 0.02) applies on top.
 4. **Rank.** Models that clear the bar are sorted by estimated cost for this request, and the rest follow by quality. That ordered list is also the reroute order.
 5. **Call, and reroute on failure.** Rate limits, 5xx errors, timeouts, auth errors, unknown models and capability errors move the request to the next candidate, trying other providers before the one that failed. Plain bad requests (a 400) are returned as they are, and streams are only rerouted before the first token.
 
@@ -204,6 +204,8 @@ Everything works with nothing but provider keys. For more control:
 | `FLUX_OS_REROUTE_PINNED` | off | Let pinned models fall back too (per request: `X-Flux-Reroute: true`) |
 | `FLUX_OS_ALLOW_OVERSIZE` | off | Forward a pinned catalog model's request even when the input exceeds its context window (default: loud 400, nothing sent) |
 | `FLUX_OS_MAX_ATTEMPTS` | `3` | Models to try before giving up |
+| `FLUX_OS_ACTION_TOOL_BAR` | `0.88` | Minimum quality bar for agent steps whose tools act (send, delete, pay, ...); `0` turns it off |
+| `FLUX_OS_RATE_LIMIT_COOLDOWN` | `30` | Seconds a model that answered 429 is tried last (the provider's `Retry-After` wins when sent; `0` turns it off) |
 | `FLUX_OS_QUALITY_TOLERANCE` | `0.02` | A model rated within this distance below the quality bar still counts as clearing it (`0` = strict bar) |
 | `FLUX_OS_QUALITY_OFFSET` | `0` | Shift every quality bar, e.g. `0.05` for stricter or `-0.05` for cheaper |
 | `FLUX_OS_ONLY_MODELS` / `FLUX_OS_DISABLE` | | Comma-separated model ids or `provider:<name>` |
@@ -224,11 +226,11 @@ instead. The catalog decides whether a coding turn needs a frontier model.
 
 ## Model catalog
 
-30 current models from OpenAI, Anthropic, Google, Groq and Mistral ship in
+35 current models from OpenAI, Anthropic, Google, Groq and Mistral ship in
 [`flux_os/models.json`](flux_os/models.json), with prices (USD per 1M tokens), context windows,
 capabilities and per-task quality ratings. Run `flux-os models --all` to list them. The quality
 ratings are editorial estimates built from public benchmarks, not measurements of your
-workload, and some (for example `gpt-6-luna` and `gpt-6.1-sol`) are provisional; see
+workload, and some (for example `gpt-6.1-sol` and the Gemini 4 models) are provisional; see
 [`docs/catalog-sources.md`](docs/catalog-sources.md).
 
 **Models your account can't call.** The catalog lists models, not what your plan allows. A model
@@ -275,14 +277,14 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 flux-os does routing and rerouting, and nothing else. It has **no** dashboard, spend tracking,
 budgets, caching, database or telemetry, and it stores nothing on disk. The only in-memory state
-is a small LRU cache of tool-call ids (for agent loop continuity) and recent Responses API turns
-(for `previous_response_id`).
+is a small LRU cache of tool-call ids (for agent loop continuity), recent Responses API turns
+(for `previous_response_id`), and which models answered 429 in the last few seconds.
 
 Known limits:
-- `gpt-5.6-luna`, `gpt-5.6-terra`, `gpt-5.6-sol`, `gpt-6-luna`, `gpt-6.1-sol` and `gpt-6-astra` are marked as not
-  tool-capable. In a live run on 2026-10-25 OpenAI rejected function tools for them on Chat Completions ("Function tools with
-  reasoning_effort are not supported ... use /v1/responses"), and flux-os only speaks Chat Completions to
-  OpenAI, so tool requests skip them. If you pin one of them and send `tools`, you get a 400.
+- Tool requests for the GPT-5.6 / 6.x models go to OpenAI's `/v1/responses` (they refuse function tools
+  with reasoning on Chat Completions); flux-os translates the request and the reply, streaming included.
+  Requests without tools still use Chat Completions. Reasoning items are not carried between turns
+  (requests are stateless, `store: false`).
 - Reasoning models (gpt-oss, o-series, Gemini thinking) spend `max_tokens` on hidden reasoning. With a
   small limit (say 50) they can return nothing. flux-os treats an empty reply with
   `finish_reason: length` as a failure and reroutes (non-streaming only); if every candidate does it,
@@ -311,7 +313,7 @@ above, and quality ratings backed by data. See [CONTRIBUTING.md](CONTRIBUTING.md
 flux-os is an independent, unofficial project and is not affiliated with, endorsed by, or
 sponsored by OpenAI, Anthropic, Google, Groq, Mistral, DeepSeek, OpenRouter, Ollama, LangChain or
 Vercel. Their names are used only to describe API and provider compatibility. Prices and quality
-ratings in this repository are estimates as of 2026-10-25 and must be checked against each
+ratings in this repository are estimates as of 2026-11-29 and must be checked against each
 provider's current, official pricing before you rely on them.
 
 ## License

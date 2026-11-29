@@ -55,8 +55,23 @@ async def test_failed_holder_reroutes_with_history_intact(http, fake, monkeypatc
     assert r.headers["x-flux-model"] != holder
     sent = [c for c in fake.calls if c["style"] == "openai"]
     assert len(sent) >= 2
+
     # the failing attempt and the fallback saw the same conversation: nothing lost or rewritten
-    assert sent[0]["body"]["messages"] == sent[-1]["body"]["messages"]
+    # (a Gemini fallback also carries Google's placeholder signature on these foreign calls)
+    def plain(messages: list) -> list:
+        return [
+            {
+                **m,
+                "tool_calls": [
+                    {k: v for k, v in tc.items() if k != "extra_content"} for tc in m["tool_calls"]
+                ],
+            }
+            if m.get("tool_calls")
+            else m
+            for m in messages
+        ]
+
+    assert plain(sent[0]["body"]["messages"]) == plain(sent[-1]["body"]["messages"])
     assert [m["role"] for m in sent[-1]["body"]["messages"]] == ["user", "assistant", "tool"]
     assert sent[-1]["body"]["messages"][1]["tool_calls"][0]["id"] == msg["tool_calls"][0]["id"]
 

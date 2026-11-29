@@ -21,6 +21,7 @@ import os
 import re
 import sys
 import threading
+import time
 from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass, field
 from typing import Any
@@ -175,6 +176,9 @@ class FluxOS:
         )
         self.route_all = _env_bool("FLUX_OS_ROUTE_ALL") if route_all is None else route_all
         self._transport = transport  # custom httpx transport (tests, proxies)
+        # model id -> monotonic time until which it is tried last (it answered 429)
+        self._cooling: dict[str, float] = {}
+        self.cooldown_s = float(os.environ.get("FLUX_OS_RATE_LIMIT_COOLDOWN", "30"))
         self._upstreams: dict[int, Upstream] = {}
         self.chat = _Chat(self)
 
@@ -233,7 +237,32 @@ class FluxOS:
                 candidates += [m for m in routed.candidates if m.id != decision.model.id]
             except RoutingError:
                 pass
-        return decision, candidates
+        return decision, self._demote_cooling(candidates)
+
+    # ── rate-limit cooldown ─────────────────────────────────────────────────
+    def _cool(self, model_id: str, retry_after: float | None) -> None:
+        """Try ``model_id`` last for a while: it just answered 429 (the provider's Retry-After when
+        given, else ``FLUX_OS_RATE_LIMIT_COOLDOWN``, default 30 s; capped at 10 minutes)."""
+        if self.cooldown_s <= 0 and not retry_after:
+            return
+        seconds = min(max(retry_after or self.cooldown_s, 1.0), 600.0)
+        self._cooling[model_id] = time.monotonic() + seconds
+
+    def _demote_cooling(self, candidates: list[Model]) -> list[Model]:
+        """Move rate-limited models behind the rest. Never drops one: if every candidate is
+        cooling (or it is a lone pin), the order is unchanged."""
+        if not self._cooling:
+            return candidates
+        now = time.monotonic()
+        for model_id, until in list(self._cooling.items()):
+            if until <= now:
+                del self._cooling[model_id]
+        if not self._cooling:
+            return candidates
+        ready = [m for m in candidates if m.id not in self._cooling]
+        if not ready:
+            return candidates
+        return ready + [m for m in candidates if m.id in self._cooling]
 
     def _restored(self, req: dict[str, Any]) -> dict[str, Any]:
         messages = req.get("messages")
@@ -267,6 +296,8 @@ class FluxOS:
                     {"model": model.id, "error": str(exc), "status": exc.status, "code": exc.code}
                 )
                 last = exc
+                if exc.status == 429:
+                    self._cool(model.id, exc.retry_after)
                 if not exc.retryable:
                     break
                 remaining = self._order(remaining, model.provider)
@@ -304,6 +335,8 @@ class FluxOS:
                 attempts.append({"model": model.id, "error": str(exc), "status": exc.status})
                 last = exc
                 await gen.aclose()
+                if exc.status == 429:
+                    self._cool(model.id, exc.retry_after)
                 if not exc.retryable:
                     break
                 remaining = self._order(remaining, model.provider)

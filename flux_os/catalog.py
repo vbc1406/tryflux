@@ -81,6 +81,9 @@ class Model:
     quality: dict[str, float] = field(default_factory=dict)
     drop_params: tuple[str, ...] = ()
     enabled: bool = True
+    # "responses": send tool requests to OpenAI's /v1/responses (GPT-5.6 / 6.x refuse function
+    # tools with reasoning on /v1/chat/completions)
+    tools_api: str = "chat"
 
     @property
     def upstream_id(self) -> str:

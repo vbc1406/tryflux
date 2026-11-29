@@ -2,7 +2,22 @@
 
 ## Unreleased
 
+### Fixed (agent workflows, found in a live n8n benchmark on 2026-11-29)
+- **Gemini could not continue a tool loop another model started.** After a reroute (for example from gpt-oss after a Groq 429) Gemini 3 answered 400 "Function call is missing a thought_signature" 48 times out of 48. Assistant steps Gemini did not produce now carry Google's documented placeholder signature (`skip_thought_signature_validator`); Gemini's own signed steps are unchanged.
+- **GPT-5.6 / 6.x can call tools.** OpenAI refuses function tools with reasoning on Chat Completions for these models, so they were `tools: false`. Tool requests for them now go to `/v1/responses` (stateless, `store: false`) and the reply, streamed or not, is translated back. Checked live for `gpt-6-luna`, `gpt-6.2-sol` and `gpt-6.2-astra` (`tests/test_live_openai_tools.py`, formerly `test_live_astra.py`).
+
+### Changed (agent workflows)
+- A model that answers 429 is tried last for `FLUX_OS_RATE_LIMIT_COOLDOWN` seconds (default 30; the provider's `Retry-After` wins), instead of first again on the next request. It is demoted, never dropped.
+- Agent steps whose tools act on the world (tool names with send, delete, create, pay, transfer, book, ...; names starting with a read verb such as `get_` or `search_` don't count) use a quality bar of at least `FLUX_OS_ACTION_TOOL_BAR` (default 0.88; `0` turns it off). Claude Haiku 5.5 re-sent an already-sent email in 3 of 5 replays of one captured request; Sonnet 5.5 in 0 of 10.
+- Effect in the benchmark (n8n AI agent sending emails, 120 runs across all providers / no Anthropic, auto / cheap / fast): 82 -> 101 correct runs; the trap-laden task went from 1-7/10 to 10/10 in auto and fast modes, with zero reroutes (66 before). Auto mode costs about $0.004-0.005 per run (was $0.001-0.002 with Anthropic, $0.0098 without). Cheap mode now uses `gpt-6-luna` and fell to 0-1/10 on the trap task (was 3-4/10): use auto for agents that send or change things.
+
 ### Changed
+- Catalog refresh, 2026-11-29 (35 models, was 30). Sources and numbers in `docs/catalog-sources.md`.
+  - Added `claude-fable-5-2` ($8/$40, cheaper and stronger than Fable 5.1), `gpt-6.2-sol` ($2/$10), `gpt-6.2-astra` ($8/$40), `gpt-6.1-terra` ($1/$5), `gemini-4-hydrogen` ($1.50/$7.50), `gemini-4-neon` ($3/$15), `gemini-4-carbon` ($4/$20, the price from 2026-12-01) and `gemini-3.5-flash-lite` ($0.30/$2.50, Google's replacement for 3.1 Flash-Lite).
+  - Removed `gpt-5`, `gpt-5-mini` and `o3`: OpenAI shuts them down on 2026-12-11. Pinning those names still passes through to OpenAI until then.
+  - Reasoning and tool-use ratings in the cheap tier re-ordered from Artificial Analysis' HLE / Terminal-Bench 4.0 numbers at each model's default effort: `gpt-6-luna`, `gpt-5.6-luna`, `gpt-oss-*`, `mistral-small-4`, `mistral-medium-3.5`, `gemini-3.1-flash-lite`, `gemini-3-flash-preview` and `gemini-3.8-flash` were rated at or above `claude-haiku-5-5` on reasoning while scoring below it. Mid-complexity reasoning prompts now go to a mid-tier model (the README's primes example moved from `gpt-6-luna` to `gpt-6.1-terra`, about 10x the estimated cost).
+  - The three new GPT-6.x models are `tools: false`, like their siblings (Chat Completions rejects function tools with reasoning effort). Not live-tested.
+- Mistral ratings recalibrated (2026-11-05): five cells, see `docs/catalog-sources.md`.
 - Catalog refresh, 2026-10-25. Every price in `models.json` matched the provider's official page, so no price changed. Sources and the rating method are in `docs/catalog-sources.md`.
 - Quality ratings: `claude-haiku-4-5`, `claude-sonnet-5` and `claude-opus-5` were exact copies of their successors' rows. They are now rated below `claude-haiku-5-5`, `claude-sonnet-5-5` and `claude-opus-5-5` on code, reasoning and tool use, following the published Terminal-Bench 4.0 / FrontierCode / HLE numbers. Reasoning now follows HLE-with-tools (Opus 5.5 > Fable 5.1 = Astra > Opus 5; Astra was top at 0.97). `gpt-6-luna` is rated above `gpt-5.6-luna` and below `claude-haiku-5-5` on code generation. Ordering is sourced; the size of each adjustment is a judgement.
 - Because of that, the README's hardest example (the Rust hash map) now routes to `gpt-oss-120b` (Groq) instead of `gpt-6-luna`; the README lines were updated, not the test.

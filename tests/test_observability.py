@@ -58,10 +58,10 @@ async def test_error_responses_carry_flux_headers(http, flux, fake, path, body) 
 
 
 async def test_pinned_failure_has_headers(http, fake) -> None:
-    fake.fail["gpt-5"] = 500
-    r = await http.post("/v1/chat/completions", json={**BODY, "model": "gpt-5"})
+    fake.fail["gpt-5.5"] = 500
+    r = await http.post("/v1/chat/completions", json={**BODY, "model": "gpt-5.5"})
     assert r.status_code == 500
-    assert r.headers["x-flux-attempts"] == "gpt-5:500" and r.headers["x-flux-mode"] == "pinned"
+    assert r.headers["x-flux-attempts"] == "gpt-5.5:500" and r.headers["x-flux-mode"] == "pinned"
 
 
 def test_sanitize_masks_new_gemini_keys_and_org_ids() -> None:

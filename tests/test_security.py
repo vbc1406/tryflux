@@ -38,11 +38,11 @@ def restricted(monkeypatch: pytest.MonkeyPatch) -> Router:
     monkeypatch.setenv("OPENAI_API_KEY", "k")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
     monkeypatch.setenv("FLUX_OS_ONLY_MODELS", "provider:openai")
-    monkeypatch.setenv("FLUX_OS_DISABLE", "gpt-5,provider:anthropic")
+    monkeypatch.setenv("FLUX_OS_DISABLE", "gpt-5.5,provider:anthropic")
     return Router(Catalog.load())
 
 
-@pytest.mark.parametrize("name", ["gpt-5", "claude-opus-4-7", "claude-brand-new-9-0", "anthropic/claude-x"])
+@pytest.mark.parametrize("name", ["gpt-5.5", "claude-opus-4-7", "claude-brand-new-9-0", "anthropic/claude-x"])
 def test_pinned_models_the_operator_switched_off_are_refused(restricted: Router, name: str) -> None:
     from flux_os.router import RoutingError
 
@@ -51,7 +51,7 @@ def test_pinned_models_the_operator_switched_off_are_refused(restricted: Router,
 
 
 def test_pinning_still_works_for_allowed_models(restricted: Router) -> None:
-    for name in ("gpt-5-mini", "gpt-9-ultra"):  # in the catalog / a pass-through name on an allowed provider
+    for name in ("gpt-6-luna", "gpt-9-ultra"):  # in the catalog / a pass-through name on an allowed provider
         assert restricted.route([{"role": "user", "content": "hi"}], model=name).model.provider == "openai"
 
 
@@ -59,9 +59,9 @@ def test_only_models_with_a_model_id_blocks_other_passthrough_names(monkeypatch:
     from flux_os.router import RoutingError
 
     monkeypatch.setenv("OPENAI_API_KEY", "k")
-    monkeypatch.setenv("FLUX_OS_ONLY_MODELS", "gpt-5-mini")
+    monkeypatch.setenv("FLUX_OS_ONLY_MODELS", "gpt-6-luna")
     router = Router(Catalog.load())
-    assert router.route([{"role": "user", "content": "hi"}], model="gpt-5-mini").model.id == "gpt-5-mini"
+    assert router.route([{"role": "user", "content": "hi"}], model="gpt-6-luna").model.id == "gpt-6-luna"
     with pytest.raises(RoutingError):
         router.route([{"role": "user", "content": "hi"}], model="gpt-9-ultra")
 
@@ -161,7 +161,7 @@ def test_cli_serve_enables_the_guard(monkeypatch: pytest.MonkeyPatch) -> None:
 async def test_billing_and_retention_knobs_are_not_forwarded(keys, fake) -> None:
     body = {
         **CHAT,
-        "model": "gpt-5-mini",
+        "model": "gpt-6-luna",
         "service_tier": "priority",
         "store": True,
         "plugins": [{"id": "web"}],
@@ -224,7 +224,7 @@ def test_a_bare_disable_entry_covers_every_spelling_of_the_model(
         router.route([{"role": "user", "content": "hi"}], model=name)
     # other models of the same provider stay available
     assert (
-        router.route([{"role": "user", "content": "hi"}], model="openai/gpt-5-mini").model.provider
+        router.route([{"role": "user", "content": "hi"}], model="openai/gpt-6-luna").model.provider
         == "openai"
     )
 
@@ -232,9 +232,9 @@ def test_a_bare_disable_entry_covers_every_spelling_of_the_model(
 @pytest.mark.parametrize(
     ("name", "allowed"),
     [
-        ("gpt-5-mini", True),
-        ("openai/gpt-5-mini", True),
-        ("openai/GPT-5-MINI", True),
+        ("gpt-6-luna", True),
+        ("openai/gpt-6-luna", True),
+        ("openai/GPT-6-LUNA", True),
         ("openai/gpt-4o", False),
         ("gpt-4o", False),
     ],
@@ -245,12 +245,12 @@ def test_only_models_matches_provider_prefixed_and_mixed_case_names(
     from flux_os.router import RoutingError
 
     monkeypatch.setenv("OPENAI_API_KEY", "k")
-    monkeypatch.setenv("FLUX_OS_ONLY_MODELS", "gpt-5-mini")
+    monkeypatch.setenv("FLUX_OS_ONLY_MODELS", "gpt-6-luna")
     router = Router(Catalog.load())
     if allowed:
         assert (
             router.route([{"role": "user", "content": "hi"}], model=name).model.upstream_id.lower()
-            == "gpt-5-mini"
+            == "gpt-6-luna"
         )
     else:
         with pytest.raises(RoutingError):

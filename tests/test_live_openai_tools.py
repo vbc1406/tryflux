@@ -1,9 +1,10 @@
-"""Live checks for GPT-6 Astra function calling over Chat Completions (documents the observed 400 as of 2026-10-25).
+"""Live checks: GPT-6.x function calling through flux-os (sent upstream over /v1/responses).
 
-These call the real OpenAI API through the flux-os server, pinned to ``gpt-6-astra``. They skip
-unless OPENAI_API_KEY is set when pytest starts, and they cost real money. Run with:
+OpenAI refuses function tools with reasoning on /v1/chat/completions for these models, so flux-os
+translates tool requests to the Responses API. These call the real API and cost a little money.
+They skip unless OPENAI_API_KEY is set when pytest starts:
 
-    OPENAI_API_KEY=sk-... pytest tests/test_live_astra.py
+    OPENAI_API_KEY=sk-... pytest tests/test_live_openai_tools.py
 """
 
 from __future__ import annotations
@@ -19,15 +20,9 @@ from flux_os.server import create_app
 
 # The autouse clean_env fixture strips provider keys, so read the key before it runs.
 LIVE_KEY = os.environ.get("OPENAI_API_KEY", "")
-MODEL = "gpt-6-astra"
-
 pytestmark = [
-    pytest.mark.skipif(not LIVE_KEY, reason="OPENAI_API_KEY not set; live Astra tests skipped"),
-    # Confirmed live on 2026-10-25: OpenAI answers 400 "Function tools with reasoning_effort are not
-    # supported for gpt-6-astra in /v1/chat/completions. To use function tools, use /v1/responses".
-    # strict=True: if OpenAI starts accepting tools here these XPASS and fail, which is the cue to
-    # flip gpt-6-astra back to tools: true.
-    pytest.mark.xfail(strict=True, reason="Astra rejects function tools on Chat Completions"),
+    pytest.mark.skipif(not LIVE_KEY, reason="OPENAI_API_KEY not set; live OpenAI tool tests skipped"),
+    pytest.mark.parametrize("model", ["gpt-6-luna", "gpt-6.2-sol", "gpt-6.2-astra"]),
 ]
 
 TOOLS = [
@@ -57,14 +52,14 @@ async def oai(monkeypatch: pytest.MonkeyPatch):
         yield AsyncOpenAI(base_url="http://flux/v1", api_key="unused", http_client=http)
 
 
-async def test_astra_function_call(oai: AsyncOpenAI) -> None:
-    r = await oai.chat.completions.create(model=MODEL, messages=PROMPT, tools=TOOLS)
+async def test_function_call(oai: AsyncOpenAI, model: str) -> None:
+    r = await oai.chat.completions.create(model=model, messages=PROMPT, tools=TOOLS)
     calls = r.choices[0].message.tool_calls
     assert calls and calls[0].function.name == "get_weather"
 
 
-async def test_astra_streaming_function_call(oai: AsyncOpenAI) -> None:
-    stream = await oai.chat.completions.create(model=MODEL, messages=PROMPT, tools=TOOLS, stream=True)
+async def test_streaming_function_call(oai: AsyncOpenAI, model: str) -> None:
+    stream = await oai.chat.completions.create(model=model, messages=PROMPT, tools=TOOLS, stream=True)
     names, args = "", ""
     async for chunk in stream:
         for call in (chunk.choices[0].delta.tool_calls or []) if chunk.choices else []:
@@ -73,12 +68,12 @@ async def test_astra_streaming_function_call(oai: AsyncOpenAI) -> None:
     assert names == "get_weather" and "Paris" in args
 
 
-async def test_astra_tool_loop(oai: AsyncOpenAI) -> None:
-    first = await oai.chat.completions.create(model=MODEL, messages=PROMPT, tools=TOOLS)
+async def test_tool_loop(oai: AsyncOpenAI, model: str) -> None:
+    first = await oai.chat.completions.create(model=model, messages=PROMPT, tools=TOOLS)
     call = first.choices[0].message.tool_calls[0]
     messages = PROMPT + [
         first.choices[0].message.model_dump(exclude_none=True),
         {"role": "tool", "tool_call_id": call.id, "content": "18C and sunny"},
     ]
-    second = await oai.chat.completions.create(model=MODEL, messages=messages, tools=TOOLS)
+    second = await oai.chat.completions.create(model=model, messages=messages, tools=TOOLS)
     assert second.choices[0].message.content
