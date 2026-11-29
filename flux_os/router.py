@@ -366,6 +366,8 @@ class Router:
         blocked = self.catalog.pin_blocked(model, in_catalog=self.catalog.get(name) is not None)
         if blocked:
             raise RoutingError(f"model '{name}' is not available: {blocked}")
+        if self.catalog.providers[model.provider].paused:
+            raise RoutingError(f"model '{name}' needs provider '{model.provider}', which is paused")
         if self.require_credentials and not self.catalog.providers[model.provider].configured:
             raise RoutingError(
                 f"model '{name}' needs provider '{model.provider}', which has no API key configured"

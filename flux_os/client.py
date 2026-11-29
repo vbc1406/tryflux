@@ -29,6 +29,7 @@ from typing import Any
 from .catalog import Catalog, Model
 from .providers import ProviderError, Upstream
 from .router import Decision, Router, RoutingError, parse_directive
+from .usage import UsageLog
 
 
 class UpstreamError(Exception):
@@ -167,6 +168,7 @@ class FluxOS:
         route_all: bool | None = None,
         catalog: Catalog | None = None,
         transport: Any = None,
+        usage: UsageLog | None = None,
     ) -> None:
         self.catalog = catalog or Catalog.load(api_keys=api_keys)
         self.router = Router(self.catalog, default_mode=default_mode)
@@ -180,6 +182,7 @@ class FluxOS:
         self._cooling: dict[str, float] = {}
         self.cooldown_s = float(os.environ.get("FLUX_OS_RATE_LIMIT_COOLDOWN", "30"))
         self._upstreams: dict[int, Upstream] = {}
+        self.usage = usage if usage is not None else UsageLog()
         self.chat = _Chat(self)
 
     @property
@@ -248,6 +251,11 @@ class FluxOS:
         seconds = min(max(retry_after or self.cooldown_s, 1.0), 600.0)
         self._cooling[model_id] = time.monotonic() + seconds
 
+    def cooling(self) -> dict[str, int]:
+        """Seconds left on each model's rate-limit cooldown."""
+        now = time.monotonic()
+        return {m: round(until - now) for m, until in self._cooling.items() if until > now}
+
     def _demote_cooling(self, candidates: list[Model]) -> list[Model]:
         """Move rate-limited models behind the rest. Never drops one: if every candidate is
         cooling (or it is a lone pin), the order is unchanged."""
@@ -277,13 +285,74 @@ class FluxOS:
             return remaining
         return sorted(remaining, key=lambda m: m.provider == failed_provider)
 
+    # ── usage ledger (dashboard) ────────────────────────────────────────────
+    def _record(
+        self,
+        decision: Decision | None,
+        model: Model | None,
+        attempts: list[dict[str, Any]],
+        candidates: list[Model],
+        t0: float,
+        *,
+        ok: bool,
+        status: int | None,
+        usage: dict[str, Any] | None = None,
+        stream: bool = False,
+        estimated: bool = False,
+        error: str | None = None,
+    ) -> None:
+        try:
+            provider_of = {m.id: m.provider for m in candidates}
+            if model is not None:
+                provider_of[model.id] = model.provider
+            u = usage or {}
+            tin = int(u.get("prompt_tokens") or u.get("input_tokens") or 0)
+            tout = int(u.get("completion_tokens") or u.get("output_tokens") or 0)
+            priced = model is not None and (model.input_cost > 0 or model.output_cost > 0)
+            self.usage.record(
+                {
+                    "ts": time.time(),
+                    "ok": ok,
+                    "status": status,
+                    "mode": ("pinned" if decision.pinned else decision.mode) if decision else None,
+                    "task": decision.analysis.task if decision else None,
+                    "model": model.id if model else None,
+                    "provider": model.provider if model else None,
+                    "input_tokens": tin,
+                    "output_tokens": tout,
+                    "cost_usd": round(model.estimate_cost(tin, tout), 8) if priced and model else 0.0,
+                    "priced": priced,
+                    "estimated": estimated,
+                    "stream": stream,
+                    "latency_ms": round((time.monotonic() - t0) * 1000),
+                    "attempts": [
+                        {
+                            "model": a.get("model"),
+                            "provider": provider_of.get(a.get("model") or ""),
+                            "status": a.get("status") or a.get("code"),
+                            "error": sanitize_reason(a.get("error") or "", 160) if a.get("error") else None,
+                        }
+                        for a in attempts
+                    ],
+                    "error": sanitize_reason(error, 200) if error else None,
+                }
+            )
+        except Exception:  # noqa: BLE001 - the ledger must never fail a request
+            pass
+
     # ── async API ───────────────────────────────────────────────────────────
     async def dispatch(
         self, req: dict[str, Any], *, reroute: bool | None = None
     ) -> tuple[dict[str, Any], RouteInfo]:
         """Route and call (non-streaming). Returns (openai_chat_completion, RouteInfo)."""
+        t0 = time.monotonic()
         req = self._restored(req)
-        decision, remaining = self._decide(req, reroute)
+        try:
+            decision, remaining = self._decide(req, reroute)
+        except RoutingError as exc:
+            self._record(None, None, [], [], t0, ok=False, status=400, error=str(exc))
+            raise
+        candidates = list(remaining)
         attempts: list[dict[str, Any]] = []
         last: ProviderError | None = None
         while remaining and len(attempts) < self.max_attempts:
@@ -307,7 +376,21 @@ class FluxOS:
             msg = ((resp.get("choices") or [{}])[0]).get("message") or {}
             self.router.remember_tool_calls(msg.get("tool_calls"), model.id)
             attempts.append({"model": model.id, "status": 200})
+            self._record(
+                decision, model, attempts, candidates, t0, ok=True, status=200, usage=resp.get("usage")
+            )
             return resp, RouteInfo(decision, model, attempts)
+        failed = self.catalog.get(attempts[-1]["model"]) if attempts else None
+        self._record(
+            decision,
+            failed,
+            attempts,
+            candidates,
+            t0,
+            ok=False,
+            status=last.status if last else None,
+            error=str(last) if last else "no candidate model",
+        )
         raise UpstreamError(
             f"all {len(attempts)} attempt(s) failed; last error: {last}",
             attempts,
@@ -319,8 +402,14 @@ class FluxOS:
         self, req: dict[str, Any], *, reroute: bool | None = None
     ) -> tuple[AsyncIterator[dict[str, Any]], RouteInfo]:
         """Route and call (streaming). Reroutes only before the first chunk is received."""
+        t0 = time.monotonic()
         req = self._restored(req)
-        decision, remaining = self._decide(req, reroute)
+        try:
+            decision, remaining = self._decide(req, reroute)
+        except RoutingError as exc:
+            self._record(None, None, [], [], t0, ok=False, status=400, stream=True, error=str(exc))
+            raise
+        candidates = list(remaining)
         attempts: list[dict[str, Any]] = []
         last: ProviderError | None = None
         while remaining and len(attempts) < self.max_attempts:
@@ -345,7 +434,20 @@ class FluxOS:
                 continue
             attempts.append({"model": model.id, "status": 200})
             info = RouteInfo(decision, model, attempts)
-            return self._relay(first, gen, model.id), info
+            ledger = (decision, model, attempts, candidates, t0)
+            return self._relay(first, gen, model.id, ledger), info
+        failed = self.catalog.get(attempts[-1]["model"]) if attempts else None
+        self._record(
+            decision,
+            failed,
+            attempts,
+            candidates,
+            t0,
+            ok=False,
+            status=last.status if last else None,
+            stream=True,
+            error=str(last) if last else "no candidate model",
+        )
         raise UpstreamError(
             f"all {len(attempts)} attempt(s) failed; last error: {last}",
             attempts,
@@ -354,12 +456,23 @@ class FluxOS:
         )
 
     async def _relay(
-        self, first: dict[str, Any] | None, gen: AsyncIterator[dict[str, Any]], model_id: str
+        self,
+        first: dict[str, Any] | None,
+        gen: AsyncIterator[dict[str, Any]],
+        model_id: str,
+        ledger: tuple[Any, ...] | None = None,
     ) -> AsyncIterator[dict[str, Any]]:
         calls: dict[int, dict[str, Any]] = {}
+        seen: dict[str, Any] = {"usage": None, "chars": 0}
 
         def note(chunk: dict[str, Any]) -> None:
+            if chunk.get("usage"):
+                seen["usage"] = chunk["usage"]
             for choice in chunk.get("choices") or []:
+                delta = choice.get("delta") or {}
+                seen["chars"] += len(delta.get("content") or "")
+                for tc in delta.get("tool_calls") or []:
+                    seen["chars"] += len((tc.get("function") or {}).get("arguments") or "")
                 for tc in (choice.get("delta") or {}).get("tool_calls") or []:
                     idx = int(tc.get("index", 0))
                     if tc.get("id"):
@@ -378,6 +491,27 @@ class FluxOS:
             await gen.aclose()  # type: ignore[attr-defined]
             if calls:
                 self.router.remember_tool_calls(list(calls.values()), model_id)
+            if ledger is not None:
+                decision, model, attempts, candidates, t0 = ledger
+                usage = seen["usage"]
+                estimated = usage is None  # the client did not ask for stream usage: estimate
+                if estimated:
+                    usage = {
+                        "prompt_tokens": decision.analysis.input_tokens,
+                        "completion_tokens": max(1, seen["chars"] // 4),
+                    }
+                self._record(
+                    decision,
+                    model,
+                    attempts,
+                    candidates,
+                    t0,
+                    ok=True,
+                    status=200,
+                    usage=usage,
+                    stream=True,
+                    estimated=estimated,
+                )
 
     async def acreate(self, **req: Any) -> Any:
         """Async OpenAI-style call. ``stream=True`` returns an async iterator of chunks."""

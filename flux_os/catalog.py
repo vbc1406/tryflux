@@ -47,6 +47,7 @@ class Provider:
     api_key: str | None = None  # explicit key wins over env vars
     requires_key: bool = True
     headers: dict[str, str] = field(default_factory=dict)
+    paused: bool = False  # switched off at runtime (dashboard); routing treats it as having no key
 
     def resolve_key(self) -> str | None:
         if self.api_key:
@@ -196,8 +197,12 @@ class Catalog:
         return None
 
     def available(self) -> list[Model]:
-        """Enabled models whose provider has credentials configured."""
-        return [m for m in self.models if m.enabled and self.providers[m.provider].configured]
+        """Enabled models whose provider has credentials configured and is not paused."""
+        return [
+            m
+            for m in self.models
+            if m.enabled and self.providers[m.provider].configured and not self.providers[m.provider].paused
+        ]
 
     def resolve_passthrough(self, model: str) -> Model | None:
         """Build an ad-hoc Model for a name not in the catalog.

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- Local dashboard at `/dashboard`: spend by provider and model, monthly budget and projection, provider keys and a pause switch, per-provider health, errors and whether a fallback recovered them, recent requests with their fallback chain, and a route preview. Backed by `/v1/flux/status`, `/v1/flux/usage` and `POST /v1/flux/providers/{name}`; optional `FLUX_OS_USAGE_FILE` and `FLUX_OS_MONTHLY_BUDGET`.
+
 ### Fixed (agent workflows, found in a live n8n benchmark on 2026-11-29)
 - **Gemini could not continue a tool loop another model started.** After a reroute (for example from gpt-oss after a Groq 429) Gemini 3 answered 400 "Function call is missing a thought_signature" 48 times out of 48. Assistant steps Gemini did not produce now carry Google's documented placeholder signature (`skip_thought_signature_validator`); Gemini's own signed steps are unchanged.
 - **GPT-5.6 / 6.x can call tools.** OpenAI refuses function tools with reasoning on Chat Completions for these models, so they were `tools: false`. Tool requests for them now go to `/v1/responses` (stateless, `store: false`) and the reply, streamed or not, is translated back. Checked live for `gpt-6-luna`, `gpt-6.2-sol` and `gpt-6.2-astra` (`tests/test_live_openai_tools.py`, formerly `test_live_astra.py`).

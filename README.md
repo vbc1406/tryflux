@@ -174,6 +174,22 @@ for the whole server with `FLUX_OS_DEFAULT_MODE`.
 | `x-flux-rerouted` | `true` if a fallback served it |
 | `x-flux-task` / `x-flux-complexity` / `x-flux-mode` | Classification |
 
+## Dashboard
+
+`flux-os serve` also serves a local dashboard at **http://localhost:8000/dashboard**:
+
+- spend this month and today, per provider and per model, with a monthly budget and a month-end projection
+- which providers have a key (only those are routed to) and a switch to pause one, so its traffic moves to the others until you resume it or restart
+- each provider's last 20 calls, rate-limit cooldowns, every failed call and whether a fallback recovered it
+- recent requests with their fallback chain (`gpt-oss-120b 429 -> gemini-4-hydrogen`)
+- a route preview that shows where a prompt would go and its fallback order, without calling a model
+
+The page itself holds no data; it reads `/v1/flux/status` and `/v1/flux/usage`, which need `FLUX_OS_API_KEY`
+when one is set (the page asks for it and keeps it for the tab only). Costs use catalog list prices and are an
+estimate, not an invoice. Spend history is in memory until you set `FLUX_OS_USAGE_FILE=~/.flux-os/usage.jsonl`;
+`FLUX_OS_MONTHLY_BUDGET` sets the default budget (it can also be set in the page). The budget is shown, not
+enforced.
+
 ## Endpoints
 
 | Endpoint | Format |
@@ -183,6 +199,9 @@ for the whole server with `FLUX_OS_DEFAULT_MODE`.
 | `POST /v1/messages` | Anthropic Messages: streaming, tools, images |
 | `POST /v1/messages/count_tokens` | Anthropic token estimate |
 | `POST /v1/route` | The routing decision as JSON, with no model call |
+| `GET /dashboard` | Local dashboard (see [Dashboard](#dashboard)) |
+| `GET /v1/flux/status`, `GET /v1/flux/usage` | Providers, keys, pauses, cooldowns; spend and errors (what the dashboard shows) |
+| `POST /v1/flux/providers/{name}` | `{"paused": true}` to stop routing to a provider until resumed or restarted |
 | `GET /v1/models` | Directives plus every model you have a key for |
 | `GET /health` | Liveness and version |
 
@@ -205,6 +224,8 @@ Everything works with nothing but provider keys. For more control:
 | `FLUX_OS_ALLOW_OVERSIZE` | off | Forward a pinned catalog model's request even when the input exceeds its context window (default: loud 400, nothing sent) |
 | `FLUX_OS_MAX_ATTEMPTS` | `3` | Models to try before giving up |
 | `FLUX_OS_ACTION_TOOL_BAR` | `0.88` | Minimum quality bar for agent steps whose tools act (send, delete, pay, ...); `0` turns it off |
+| `FLUX_OS_USAGE_FILE` | unset | Append each request's usage to this JSONL file and reload it on start (dashboard spend survives restarts) |
+| `FLUX_OS_MONTHLY_BUDGET` | unset | Monthly budget in USD shown on the dashboard (display only) |
 | `FLUX_OS_RATE_LIMIT_COOLDOWN` | `30` | Seconds a model that answered 429 is tried last (the provider's `Retry-After` wins when sent; `0` turns it off) |
 | `FLUX_OS_QUALITY_TOLERANCE` | `0.02` | A model rated within this distance below the quality bar still counts as clearing it (`0` = strict bar) |
 | `FLUX_OS_QUALITY_OFFSET` | `0` | Shift every quality bar, e.g. `0.05` for stricter or `-0.05` for cheaper |
@@ -275,10 +296,11 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## Scope
 
-flux-os does routing and rerouting, and nothing else. It has **no** dashboard, spend tracking,
-budgets, caching, database or telemetry, and it stores nothing on disk. The only in-memory state
-is a small LRU cache of tool-call ids (for agent loop continuity), recent Responses API turns
-(for `previous_response_id`), and which models answered 429 in the last few seconds.
+flux-os does routing and rerouting, plus a local dashboard of what it did. It has no caching, database
+or telemetry, and sends nothing anywhere except the provider calls you make. In-memory state: a small LRU
+cache of tool-call ids (for agent loop continuity), recent Responses API turns (for `previous_response_id`),
+which models answered 429 in the last few seconds, providers paused from the dashboard, and the usage
+ledger behind the dashboard (bounded). It writes to disk only if you set `FLUX_OS_USAGE_FILE`.
 
 Known limits:
 - Tool requests for the GPT-5.6 / 6.x models go to OpenAI's `/v1/responses` (they refuse function tools
