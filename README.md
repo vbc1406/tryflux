@@ -204,6 +204,7 @@ Everything works with nothing but provider keys. For more control:
 | `FLUX_OS_REROUTE_PINNED` | off | Let pinned models fall back too (per request: `X-Flux-Reroute: true`) |
 | `FLUX_OS_ALLOW_OVERSIZE` | off | Forward a pinned catalog model's request even when the input exceeds its context window (default: loud 400, nothing sent) |
 | `FLUX_OS_MAX_ATTEMPTS` | `3` | Models to try before giving up |
+| `FLUX_OS_RATE_LIMIT_COOLDOWN` | `30` | Seconds a model that answered 429 is tried last (the provider's `Retry-After` wins when sent; `0` turns it off) |
 | `FLUX_OS_QUALITY_TOLERANCE` | `0.02` | A model rated within this distance below the quality bar still counts as clearing it (`0` = strict bar) |
 | `FLUX_OS_QUALITY_OFFSET` | `0` | Shift every quality bar, e.g. `0.05` for stricter or `-0.05` for cheaper |
 | `FLUX_OS_ONLY_MODELS` / `FLUX_OS_DISABLE` | | Comma-separated model ids or `provider:<name>` |
@@ -275,8 +276,8 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 flux-os does routing and rerouting, and nothing else. It has **no** dashboard, spend tracking,
 budgets, caching, database or telemetry, and it stores nothing on disk. The only in-memory state
-is a small LRU cache of tool-call ids (for agent loop continuity) and recent Responses API turns
-(for `previous_response_id`).
+is a small LRU cache of tool-call ids (for agent loop continuity), recent Responses API turns
+(for `previous_response_id`), and which models answered 429 in the last few seconds.
 
 Known limits:
 - `gpt-5.6-luna`, `gpt-5.6-terra`, `gpt-5.6-sol`, `gpt-6-luna`, `gpt-6.1-terra`, `gpt-6.1-sol`, `gpt-6.2-sol`,

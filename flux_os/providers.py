@@ -58,12 +58,22 @@ class ProviderError(Exception):
         retryable: bool = True,
         provider: str = "",
         code: str | None = None,
+        retry_after: float | None = None,
     ):
         super().__init__(message)
         self.status = status
         self.retryable = retryable
         self.provider = provider
         self.code = code  # machine-readable kind, e.g. "empty_reply"
+        self.retry_after = retry_after  # seconds, from a 429's Retry-After header
+
+
+def _retry_after(headers: httpx.Headers) -> float | None:
+    value = headers.get("retry-after")
+    try:
+        return float(value) if value is not None else None
+    except ValueError:
+        return None  # an HTTP-date; fall back to the default cooldown
 
 
 EMPTY_REPLY_MESSAGE = (
@@ -277,6 +287,7 @@ class Upstream:
                 status=r.status_code,
                 retryable=_retryable(r.status_code, r.text),
                 provider=provider.name,
+                retry_after=_retry_after(r.headers),
             )
         try:
             data = r.json()
@@ -315,6 +326,7 @@ class Upstream:
                     status=response.status_code,
                     retryable=_retryable(response.status_code, text),
                     provider=provider.name,
+                    retry_after=_retry_after(response.headers),
                 )
             async for line in response.aiter_lines():
                 if not line.startswith("data:"):
