@@ -31,7 +31,7 @@ difficulty, tools, images, JSON mode, context size), sets a quality bar, and pic
 is **rerouted** to the next-best model, on a different provider first.
 
 - **Zero code changes.** Point your OpenAI or Anthropic client at flux-os and set `model="auto"`.
-- **Agent tool calls.** Tool calls, streaming tool calls, and multi-turn tool loops are covered by tests against mocked OpenAI-compatible and Anthropic upstreams, plus a Gemini tool-loop test. They have not been checked against each provider's live API, and nine GPT-5.6/6.x models are excluded from tool requests (see Known limits).
+- **Agent tool calls.** Tool calls, streaming tool calls, and multi-turn tool loops are covered by tests against mocked OpenAI-compatible and Anthropic upstreams, plus a Gemini tool-loop test. GPT-5.6/6.x tool calls (sent over OpenAI's Responses API) are also checked live in `tests/test_live_openai_tools.py`.
 - **Three API formats in, any provider out.** Chat Completions, the Responses API and Anthropic Messages, translated to OpenAI, Anthropic, Gemini, Groq or Mistral, which `auto` routes across. DeepSeek, OpenRouter and Ollama are reachable only by pinning `provider/model` (for example `deepseek/deepseek-chat`). To send flux-os's OpenAI traffic to another OpenAI-compatible server, set `OPENAI_BASE_URL` (or `OLLAMA_BASE_URL` for Ollama) before starting `flux-os serve`.
 - **Fast.** Pure-Python heuristics, no LLM in the decision path, typically 0.1 to 0.5 ms per decision for short prompts, growing with prompt length (about 10 ms at 20 KB).
 
@@ -280,11 +280,10 @@ is a small LRU cache of tool-call ids (for agent loop continuity), recent Respon
 (for `previous_response_id`), and which models answered 429 in the last few seconds.
 
 Known limits:
-- `gpt-5.6-luna`, `gpt-5.6-terra`, `gpt-5.6-sol`, `gpt-6-luna`, `gpt-6.1-terra`, `gpt-6.1-sol`, `gpt-6.2-sol`,
-  `gpt-6-astra` and `gpt-6.2-astra` are marked as not tool-capable (the three added on 2026-11-29 by analogy with
-  their siblings, not yet live-tested). In a live run on 2026-10-25 OpenAI rejected function tools for them on Chat Completions ("Function tools with
-  reasoning_effort are not supported ... use /v1/responses"), and flux-os only speaks Chat Completions to
-  OpenAI, so tool requests skip them. If you pin one of them and send `tools`, you get a 400.
+- Tool requests for the GPT-5.6 / 6.x models go to OpenAI's `/v1/responses` (they refuse function tools
+  with reasoning on Chat Completions); flux-os translates the request and the reply, streaming included.
+  Requests without tools still use Chat Completions. Reasoning items are not carried between turns
+  (requests are stateless, `store: false`).
 - Reasoning models (gpt-oss, o-series, Gemini thinking) spend `max_tokens` on hidden reasoning. With a
   small limit (say 50) they can return nothing. flux-os treats an empty reply with
   `finish_reason: length` as a failure and reroutes (non-streaming only); if every candidate does it,

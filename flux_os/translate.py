@@ -914,3 +914,246 @@ class ChatStreamToResponses:
         self.final = final
         out.append(self._ev("response.completed", response=final))
         return out
+
+
+# ══ OpenAI Chat Completions request -> OpenAI Responses API (upstream) ═════════════════════════════
+# GPT-5.6 / 6.x reject function tools on /v1/chat/completions unless reasoning is switched off
+# ("use /v1/responses or set reasoning_effort to 'none'"), so tool requests for those models are
+# sent to /v1/responses and the answer is translated back to a chat completion.
+
+
+def _chat_parts_to_responses(content: Any) -> Any:
+    if not isinstance(content, list):
+        return content if isinstance(content, str) else content_text(content)
+    parts: list[dict[str, Any]] = []
+    for p in content:
+        if not isinstance(p, dict):
+            continue
+        if p.get("type") == "text":
+            parts.append({"type": "input_text", "text": p.get("text", "")})
+        elif p.get("type") == "image_url":
+            url = (
+                (p.get("image_url") or {}).get("url")
+                if isinstance(p.get("image_url"), dict)
+                else p.get("image_url")
+            )
+            if url:
+                parts.append({"type": "input_image", "image_url": url})
+    return parts
+
+
+def chat_to_openai_responses(req: dict[str, Any], upstream_model: str, max_output: int) -> dict[str, Any]:
+    """Convert an OpenAI chat request to an OpenAI Responses API request (stateless: store=false)."""
+    instructions: list[str] = []
+    items: list[dict[str, Any]] = []
+    for m in req.get("messages") or []:
+        role = m.get("role")
+        if role in ("system", "developer"):
+            text = content_text(m.get("content"))
+            if text:
+                instructions.append(text)
+        elif role == "user":
+            items.append({"role": "user", "content": _chat_parts_to_responses(m.get("content"))})
+        elif role == "assistant":
+            text = content_text(m.get("content"))
+            if text:
+                items.append({"role": "assistant", "content": text})
+            for tc in m.get("tool_calls") or []:
+                fn = tc.get("function") or {}
+                args = fn.get("arguments")
+                items.append(
+                    {
+                        "type": "function_call",
+                        "call_id": tc.get("id") or _uid("call"),
+                        "name": fn.get("name", ""),
+                        "arguments": args if isinstance(args, str) else json.dumps(args or {}),
+                    }
+                )
+        elif role == "tool":
+            items.append(
+                {
+                    "type": "function_call_output",
+                    "call_id": m.get("tool_call_id", ""),
+                    "output": content_text(m.get("content")) or "(empty)",
+                }
+            )
+
+    body: dict[str, Any] = {"model": upstream_model, "input": items, "store": False}
+    if instructions:
+        body["instructions"] = "\n\n".join(instructions)
+    limit = req.get("max_completion_tokens") or req.get("max_tokens")
+    if limit:
+        body["max_output_tokens"] = int(min(int(limit), max_output or int(limit)))
+    if req.get("reasoning_effort"):
+        body["reasoning"] = {"effort": req["reasoning_effort"]}
+    if req.get("stream"):
+        body["stream"] = True
+
+    rf = req.get("response_format")
+    if isinstance(rf, dict) and rf.get("type") == "json_object":
+        body["text"] = {"format": {"type": "json_object"}}
+    elif isinstance(rf, dict) and rf.get("type") == "json_schema":
+        js = rf.get("json_schema") or {}
+        fmt: dict[str, Any] = {
+            "type": "json_schema",
+            "name": js.get("name") or "response",
+            "schema": js.get("schema") or {},
+        }
+        if "strict" in js:
+            fmt["strict"] = js["strict"]
+        body["text"] = {"format": fmt}
+
+    tools = []
+    for t in req.get("tools") or []:
+        fn = t.get("function") if isinstance(t, dict) else None
+        if not fn:
+            continue
+        tool: dict[str, Any] = {
+            "type": "function",
+            "name": fn.get("name", ""),
+            "description": fn.get("description", ""),
+            "parameters": fn.get("parameters") or {"type": "object", "properties": {}},
+        }
+        if "strict" in fn:
+            tool["strict"] = fn["strict"]
+        tools.append(tool)
+    if tools:
+        body["tools"] = tools
+        choice = req.get("tool_choice")
+        if choice in ("auto", "required", "none"):
+            body["tool_choice"] = choice
+        elif isinstance(choice, dict) and (choice.get("function") or {}).get("name"):
+            body["tool_choice"] = {"type": "function", "name": choice["function"]["name"]}
+        if isinstance(req.get("parallel_tool_calls"), bool):
+            body["parallel_tool_calls"] = req["parallel_tool_calls"]
+    return body
+
+
+def _openai_responses_usage(usage: dict[str, Any] | None) -> dict[str, Any]:
+    u = usage or {}
+    prompt, completion = int(u.get("input_tokens") or 0), int(u.get("output_tokens") or 0)
+    out: dict[str, Any] = {
+        "prompt_tokens": prompt,
+        "completion_tokens": completion,
+        "total_tokens": int(u.get("total_tokens") or prompt + completion),
+    }
+    cached = (u.get("input_tokens_details") or {}).get("cached_tokens")
+    if cached:
+        out["prompt_tokens_details"] = {"cached_tokens": cached}
+    reasoning = (u.get("output_tokens_details") or {}).get("reasoning_tokens")
+    if reasoning:
+        out["completion_tokens_details"] = {"reasoning_tokens": reasoning}
+    return out
+
+
+def _responses_finish(resp: dict[str, Any], has_calls: bool) -> str:
+    if has_calls:
+        return "tool_calls"
+    if resp.get("status") == "incomplete":
+        reason = (resp.get("incomplete_details") or {}).get("reason")
+        return "length" if reason == "max_output_tokens" else "content_filter"
+    return "stop"
+
+
+def openai_responses_to_chat(resp: dict[str, Any], model_id: str) -> dict[str, Any]:
+    """Convert an OpenAI Responses API response to a chat completion."""
+    text: list[str] = []
+    calls: list[dict[str, Any]] = []
+    for item in resp.get("output") or []:
+        kind = item.get("type")
+        if kind == "message":
+            for c in item.get("content") or []:
+                if c.get("type") == "output_text":
+                    text.append(c.get("text", ""))
+                elif c.get("type") == "refusal":
+                    text.append(c.get("refusal", ""))
+        elif kind == "function_call":
+            calls.append(
+                {
+                    "id": item.get("call_id") or item.get("id") or _uid("call"),
+                    "type": "function",
+                    "function": {"name": item.get("name", ""), "arguments": item.get("arguments") or "{}"},
+                }
+            )
+    message: dict[str, Any] = {"role": "assistant", "content": "".join(text) or None}
+    if calls:
+        message["tool_calls"] = calls
+    return {
+        "id": resp.get("id") or _uid("chatcmpl"),
+        "object": "chat.completion",
+        "created": int(resp.get("created_at") or time.time()),
+        "model": model_id,
+        "choices": [{"index": 0, "message": message, "finish_reason": _responses_finish(resp, bool(calls))}],
+        "usage": _openai_responses_usage(resp.get("usage")),
+    }
+
+
+class OpenAIResponsesStreamToChat:
+    """Translate an OpenAI Responses API event stream into chat.completion.chunk dicts.
+
+    Nothing is emitted before the first real delta, so a failure event that arrives first still
+    raises before any chunk reaches the client (and the request can be rerouted).
+    """
+
+    def __init__(self, model_id: str, include_usage: bool = False) -> None:
+        self.model_id = model_id
+        self.include_usage = include_usage
+        self.id = _uid("chatcmpl")
+        self.created = int(time.time())
+        self.started = False
+        self.tool_index: dict[int, int] = {}  # Responses output_index -> chat tool_calls index
+
+    def _chunk(self, delta: dict[str, Any], finish: str | None = None) -> dict[str, Any]:
+        if not self.started:
+            delta = {"role": "assistant", **delta}
+            self.started = True
+        return {
+            "id": self.id,
+            "object": "chat.completion.chunk",
+            "created": self.created,
+            "model": self.model_id,
+            "choices": [{"index": 0, "delta": delta, "finish_reason": finish}],
+        }
+
+    def feed(self, event: dict[str, Any]) -> list[dict[str, Any]]:
+        kind = event.get("type", "")
+        if kind == "response.output_text.delta":
+            return [self._chunk({"content": event.get("delta", "")})]
+        if kind == "response.output_item.added" and (event.get("item") or {}).get("type") == "function_call":
+            item = event["item"]
+            index = self.tool_index[event.get("output_index", len(self.tool_index))] = len(self.tool_index)
+            call = {
+                "index": index,
+                "id": item.get("call_id") or item.get("id") or _uid("call"),
+                "type": "function",
+                "function": {"name": item.get("name", ""), "arguments": item.get("arguments") or ""},
+            }
+            return [self._chunk({"tool_calls": [call]})]
+        if kind == "response.function_call_arguments.delta":
+            index = self.tool_index.get(event.get("output_index", -1))
+            if index is None:
+                return []
+            return [
+                self._chunk(
+                    {"tool_calls": [{"index": index, "function": {"arguments": event.get("delta", "")}}]}
+                )
+            ]
+        if kind in ("response.completed", "response.incomplete"):
+            resp = event.get("response") or {}
+            out = [self._chunk({}, _responses_finish(resp, bool(self.tool_index)))]
+            if self.include_usage:
+                out.append(
+                    {
+                        "id": self.id,
+                        "object": "chat.completion.chunk",
+                        "created": self.created,
+                        "model": self.model_id,
+                        "choices": [],
+                        "usage": _openai_responses_usage(resp.get("usage")),
+                    }
+                )
+            return out
+        if kind in ("response.failed", "error"):
+            err = (event.get("response") or {}).get("error") or event
+            raise ValueError(str(err.get("message") or err.get("code") or "response failed"))
+        return []

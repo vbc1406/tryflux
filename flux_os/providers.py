@@ -12,7 +12,14 @@ import httpx
 from ._version import __version__
 from .catalog import Model, Provider
 from .classifier import content_text
-from .translate import AnthropicStreamToChat, anthropic_to_chat, chat_to_anthropic
+from .translate import (
+    AnthropicStreamToChat,
+    OpenAIResponsesStreamToChat,
+    anthropic_to_chat,
+    chat_to_anthropic,
+    chat_to_openai_responses,
+    openai_responses_to_chat,
+)
 
 # Parameters forwarded to non-OpenAI OpenAI-compatible providers. Anything else
 # is dropped so a request can be rerouted across providers without a 400/422.
@@ -257,13 +264,20 @@ class Upstream:
         headers.update(provider.headers)
         return headers
 
-    def _url(self, provider: Provider) -> str:
+    @staticmethod
+    def _uses_responses(req: dict[str, Any], model: Model, provider: Provider) -> bool:
+        """Tool requests for models flagged ``tools_api: responses`` go to /v1/responses."""
+        return provider.style == "openai" and model.tools_api == "responses" and bool(req.get("tools"))
+
+    def _url(self, provider: Provider, responses: bool = False) -> str:
         base = provider.base_url.rstrip("/")
         if provider.style == "anthropic":
             return base + ("/messages" if base.endswith("/v1") else "/v1/messages")
-        return base + "/chat/completions"
+        return base + ("/responses" if responses else "/chat/completions")
 
     def _prepare(self, req: dict[str, Any], model: Model, provider: Provider) -> dict[str, Any]:
+        if self._uses_responses(req, model, provider):
+            return chat_to_openai_responses(req, model.upstream_id, model.max_output_tokens or 0)
         if provider.style == "anthropic":
             body = chat_to_anthropic(req, model.upstream_id, model.max_output_tokens or 8192)
             for p in model.drop_params:
@@ -274,11 +288,14 @@ class Upstream:
     # ── calls ───────────────────────────────────────────────────────────────
     async def complete(self, req: dict[str, Any], model: Model, provider: Provider) -> dict[str, Any]:
         """Non-streaming call. Returns an OpenAI chat completion dict."""
+        responses = self._uses_responses(req, model, provider)
         body = self._prepare({**req, "stream": False}, model, provider)
         body.pop("stream", None)
         body.pop("stream_options", None)
         try:
-            r = await self.client.post(self._url(provider), headers=self._headers(provider), json=body)
+            r = await self.client.post(
+                self._url(provider, responses), headers=self._headers(provider), json=body
+            )
         except httpx.HTTPError as exc:
             raise ProviderError(f"{type(exc).__name__}: {exc}", provider=provider.name) from exc
         if r.status_code >= 400:
@@ -295,6 +312,10 @@ class Upstream:
             raise ProviderError("upstream returned invalid JSON", provider=provider.name) from exc
         if provider.style == "anthropic":
             data = anthropic_to_chat(data, model.id)
+        elif responses:
+            if data.get("error") or not isinstance(data.get("output"), list):
+                raise ProviderError(_error_message(r.status_code, r.text), provider=provider.name)
+            data = openai_responses_to_chat(data, model.id)
         elif not data.get("choices"):
             raise ProviderError(_error_message(r.status_code, r.text), provider=provider.name)
         data["model"] = model.id
@@ -309,12 +330,19 @@ class Upstream:
 
         Errors before the first chunk raise ProviderError (so the caller can reroute).
         """
+        responses = self._uses_responses(req, model, provider)
         body = self._prepare({**req, "stream": True}, model, provider)
         include_usage = bool((req.get("stream_options") or {}).get("include_usage"))
-        converter = AnthropicStreamToChat(model.id, include_usage) if provider.style == "anthropic" else None
+        converter: AnthropicStreamToChat | OpenAIResponsesStreamToChat | None = None
+        if provider.style == "anthropic":
+            converter = AnthropicStreamToChat(model.id, include_usage)
+        elif responses:
+            converter = OpenAIResponsesStreamToChat(model.id, include_usage)
         indexer = _ToolIndexer()
         try:
-            cm = self.client.stream("POST", self._url(provider), headers=self._headers(provider), json=body)
+            cm = self.client.stream(
+                "POST", self._url(provider, responses), headers=self._headers(provider), json=body
+            )
             response = await cm.__aenter__()
         except httpx.HTTPError as exc:
             raise ProviderError(f"{type(exc).__name__}: {exc}", provider=provider.name) from exc
@@ -338,12 +366,16 @@ class Upstream:
                     event = json.loads(data)
                 except ValueError:
                     continue
-                if isinstance(event, dict) and event.get("error"):
+                if isinstance(event, dict) and event.get("error") and not responses:
                     err = event["error"]
                     msg = err.get("message") if isinstance(err, dict) else str(err)
                     raise ProviderError(f"stream error: {msg}", provider=provider.name)
                 if converter is not None:
-                    for chunk in converter.feed(event):
+                    try:
+                        chunks = converter.feed(event)
+                    except ValueError as exc:  # a Responses "response.failed" / "error" event
+                        raise ProviderError(f"stream error: {exc}", provider=provider.name) from exc
+                    for chunk in chunks:
                         yield chunk
                 else:
                     event["model"] = model.id
