@@ -3,6 +3,12 @@
 ## Unreleased
 
 ### Changed
+- Catalog refresh, 2026-11-29 (35 models, was 30). Sources and numbers in `docs/catalog-sources.md`.
+  - Added `claude-fable-5-2` ($8/$40, cheaper and stronger than Fable 5.1), `gpt-6.2-sol` ($2/$10), `gpt-6.2-astra` ($8/$40), `gpt-6.1-terra` ($1/$5), `gemini-4-hydrogen` ($1.50/$7.50), `gemini-4-neon` ($3/$15), `gemini-4-carbon` ($4/$20, the price from 2026-12-01) and `gemini-3.5-flash-lite` ($0.30/$2.50, Google's replacement for 3.1 Flash-Lite).
+  - Removed `gpt-5`, `gpt-5-mini` and `o3`: OpenAI shuts them down on 2026-12-11. Pinning those names still passes through to OpenAI until then.
+  - Reasoning and tool-use ratings in the cheap tier re-ordered from Artificial Analysis' HLE / Terminal-Bench 4.0 numbers at each model's default effort: `gpt-6-luna`, `gpt-5.6-luna`, `gpt-oss-*`, `mistral-small-4`, `mistral-medium-3.5`, `gemini-3.1-flash-lite`, `gemini-3-flash-preview` and `gemini-3.8-flash` were rated at or above `claude-haiku-5-5` on reasoning while scoring below it. Mid-complexity reasoning prompts now go to a mid-tier model (the README's primes example moved from `gpt-6-luna` to `gpt-6.1-terra`, about 10x the estimated cost).
+  - The three new GPT-6.x models are `tools: false`, like their siblings (Chat Completions rejects function tools with reasoning effort). Not live-tested.
+- Mistral ratings recalibrated (2026-11-05): five cells, see `docs/catalog-sources.md`.
 - Catalog refresh, 2026-10-25. Every price in `models.json` matched the provider's official page, so no price changed. Sources and the rating method are in `docs/catalog-sources.md`.
 - Quality ratings: `claude-haiku-4-5`, `claude-sonnet-5` and `claude-opus-5` were exact copies of their successors' rows. They are now rated below `claude-haiku-5-5`, `claude-sonnet-5-5` and `claude-opus-5-5` on code, reasoning and tool use, following the published Terminal-Bench 4.0 / FrontierCode / HLE numbers. Reasoning now follows HLE-with-tools (Opus 5.5 > Fable 5.1 = Astra > Opus 5; Astra was top at 0.97). `gpt-6-luna` is rated above `gpt-5.6-luna` and below `claude-haiku-5-5` on code generation. Ordering is sourced; the size of each adjustment is a judgement.
 - Because of that, the README's hardest example (the Rust hash map) now routes to `gpt-oss-120b` (Groq) instead of `gpt-6-luna`; the README lines were updated, not the test.

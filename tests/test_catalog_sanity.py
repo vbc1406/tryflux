@@ -116,6 +116,8 @@ def test_models_past_their_announced_shutdown_are_removed() -> None:
         "gpt-4o": date(2027, 1, 14),
         "gpt-4o-mini": date(2027, 1, 14),
         "gemini-3.1-flash-lite": date(2027, 5, 7),
+        "mistral-large-3": date(2027, 4, 30),
+        "mistral-medium-3.5": date(2027, 4, 30),
     }
     catalog = Catalog.load()
     for model_id, when in shutdown.items():
@@ -129,6 +131,11 @@ def test_models_past_their_announced_shutdown_are_removed() -> None:
         ("claude-sonnet-5-5", "claude-sonnet-5"),
         ("claude-opus-5-5", "claude-opus-5"),
         ("gpt-6-luna", "gpt-5.6-luna"),
+        ("claude-fable-5-2", "claude-fable-5-1"),
+        ("gpt-6.2-sol", "gpt-6.1-sol"),
+        ("gpt-6.2-astra", "gpt-6-astra"),
+        ("gpt-6.1-terra", "gpt-5.6-terra"),
+        ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite"),
     ],
 )
 def test_a_successor_is_not_rated_below_its_predecessor_on_code_and_reasoning(newer: str, older: str) -> None:
@@ -139,3 +146,49 @@ def test_a_successor_is_not_rated_below_its_predecessor_on_code_and_reasoning(ne
     assert n is not None and o is not None
     for task in ("code_generation", "code_review", "reasoning", "function_calling"):
         assert n.quality[task] >= o.quality[task], (newer, older, task)
+
+
+def test_retired_on_2026_12_11_are_gone() -> None:
+    # OpenAI shuts these down on 2026-12-11; removed in the 2026-11-29 refresh rather than left to fail
+    catalog = Catalog.load()
+    for model_id in ("gpt-5", "gpt-5-mini", "o3"):
+        assert catalog.get(model_id) is None, model_id
+
+
+@pytest.mark.parametrize(
+    ("higher", "lower"),
+    [
+        # Humanity's Last Exam at default effort (Artificial Analysis, 2026-11-29; docs/catalog-sources.md)
+        ("claude-fable-5-2", "claude-opus-5-5"),
+        ("claude-opus-5-5", "claude-sonnet-5-5"),
+        ("claude-sonnet-5-5", "gpt-6.1-terra"),
+        ("gpt-6.1-terra", "claude-haiku-5-5"),
+        ("claude-haiku-5-5", "gpt-6-luna"),
+        ("gpt-6-luna", "gpt-oss-120b"),
+        ("gpt-oss-120b", "gpt-oss-20b"),
+        ("gemini-3.1-pro-preview", "claude-sonnet-5-5"),
+        ("claude-haiku-5-5", "mistral-medium-3.5"),
+    ],
+)
+def test_reasoning_follows_hle(higher: str, lower: str) -> None:
+    catalog = Catalog.load()
+    h, lo = catalog.get(higher), catalog.get(lower)
+    assert h is not None and lo is not None
+    assert h.quality["reasoning"] > lo.quality["reasoning"], (higher, lower)
+
+
+@pytest.mark.parametrize(
+    ("higher", "lower"),
+    [
+        # Terminal-Bench 4.0 at default effort (Artificial Analysis) and the Gemini 4 Hydrogen model card
+        ("claude-haiku-5-5", "gpt-6-luna"),
+        ("gemini-4-hydrogen", "gemini-3.8-flash"),
+        ("gemini-4-neon", "gemini-4-hydrogen"),
+        ("gpt-6.2-sol", "claude-sonnet-5-5"),
+    ],
+)
+def test_function_calling_follows_terminal_bench(higher: str, lower: str) -> None:
+    catalog = Catalog.load()
+    h, lo = catalog.get(higher), catalog.get(lower)
+    assert h is not None and lo is not None
+    assert h.quality["function_calling"] > lo.quality["function_calling"], (higher, lower)

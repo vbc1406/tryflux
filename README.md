@@ -31,7 +31,7 @@ difficulty, tools, images, JSON mode, context size), sets a quality bar, and pic
 is **rerouted** to the next-best model, on a different provider first.
 
 - **Zero code changes.** Point your OpenAI or Anthropic client at flux-os and set `model="auto"`.
-- **Agent tool calls.** Tool calls, streaming tool calls, and multi-turn tool loops are covered by tests against mocked OpenAI-compatible and Anthropic upstreams, plus a Gemini tool-loop test. They have not been checked against each provider's live API, and six GPT-5.6/6.x models are excluded from tool requests (see Known limits).
+- **Agent tool calls.** Tool calls, streaming tool calls, and multi-turn tool loops are covered by tests against mocked OpenAI-compatible and Anthropic upstreams, plus a Gemini tool-loop test. They have not been checked against each provider's live API, and nine GPT-5.6/6.x models are excluded from tool requests (see Known limits).
 - **Three API formats in, any provider out.** Chat Completions, the Responses API and Anthropic Messages, translated to OpenAI, Anthropic, Gemini, Groq or Mistral, which `auto` routes across. DeepSeek, OpenRouter and Ollama are reachable only by pinning `provider/model` (for example `deepseek/deepseek-chat`). To send flux-os's OpenAI traffic to another OpenAI-compatible server, set `OPENAI_BASE_URL` (or `OLLAMA_BASE_URL` for Ollama) before starting `flux-os serve`.
 - **Fast.** Pure-Python heuristics, no LLM in the decision path, typically 0.1 to 0.5 ms per decision for short prompts, growing with prompt length (about 10 ms at 20 KB).
 
@@ -46,10 +46,10 @@ flux-os route --all "Prove that there are infinitely many primes"
 ```
 
 ```text
-model:       gpt-6-luna  (openai)
+model:       gpt-6.1-terra  (openai)
 task:        reasoning   complexity 0.55   quality bar 0.84
-est. cost:   $0.000501
-reroute to:  gpt-oss-120b, gpt-5.6-luna, gemini-3.1-flash-lite
+est. cost:   $0.005014
+reroute to:  gemini-4-hydrogen, gpt-6.2-sol, gpt-6.1-sol
 ```
 
 With no keys set, flux-os ranks the whole catalog. Once you set keys it only considers models you can
@@ -224,11 +224,11 @@ instead. The catalog decides whether a coding turn needs a frontier model.
 
 ## Model catalog
 
-30 current models from OpenAI, Anthropic, Google, Groq and Mistral ship in
+35 current models from OpenAI, Anthropic, Google, Groq and Mistral ship in
 [`flux_os/models.json`](flux_os/models.json), with prices (USD per 1M tokens), context windows,
 capabilities and per-task quality ratings. Run `flux-os models --all` to list them. The quality
 ratings are editorial estimates built from public benchmarks, not measurements of your
-workload, and some (for example `gpt-6-luna` and `gpt-6.1-sol`) are provisional; see
+workload, and some (for example `gpt-6.1-sol` and the Gemini 4 models) are provisional; see
 [`docs/catalog-sources.md`](docs/catalog-sources.md).
 
 **Models your account can't call.** The catalog lists models, not what your plan allows. A model
@@ -279,8 +279,9 @@ is a small LRU cache of tool-call ids (for agent loop continuity) and recent Res
 (for `previous_response_id`).
 
 Known limits:
-- `gpt-5.6-luna`, `gpt-5.6-terra`, `gpt-5.6-sol`, `gpt-6-luna`, `gpt-6.1-sol` and `gpt-6-astra` are marked as not
-  tool-capable. In a live run on 2026-10-25 OpenAI rejected function tools for them on Chat Completions ("Function tools with
+- `gpt-5.6-luna`, `gpt-5.6-terra`, `gpt-5.6-sol`, `gpt-6-luna`, `gpt-6.1-terra`, `gpt-6.1-sol`, `gpt-6.2-sol`,
+  `gpt-6-astra` and `gpt-6.2-astra` are marked as not tool-capable (the three added on 2026-11-29 by analogy with
+  their siblings, not yet live-tested). In a live run on 2026-10-25 OpenAI rejected function tools for them on Chat Completions ("Function tools with
   reasoning_effort are not supported ... use /v1/responses"), and flux-os only speaks Chat Completions to
   OpenAI, so tool requests skip them. If you pin one of them and send `tools`, you get a 400.
 - Reasoning models (gpt-oss, o-series, Gemini thinking) spend `max_tokens` on hidden reasoning. With a
@@ -311,7 +312,7 @@ above, and quality ratings backed by data. See [CONTRIBUTING.md](CONTRIBUTING.md
 flux-os is an independent, unofficial project and is not affiliated with, endorsed by, or
 sponsored by OpenAI, Anthropic, Google, Groq, Mistral, DeepSeek, OpenRouter, Ollama, LangChain or
 Vercel. Their names are used only to describe API and provider compatibility. Prices and quality
-ratings in this repository are estimates as of 2026-10-25 and must be checked against each
+ratings in this repository are estimates as of 2026-11-29 and must be checked against each
 provider's current, official pricing before you rely on them.
 
 ## License

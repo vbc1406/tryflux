@@ -92,3 +92,101 @@ were deliberately NOT touched (already ordered from vendor numbers; `test_catalo
 | mistral-medium-3.5 | analysis, classification | 0.82 -> 0.79, 0.84 -> 0.82 | MMLU-Pro 75.3% on Vals, below Mistral Large 3's 79.8% |
 | mistral-large-3 | code_review | 0.70 -> 0.62 | SWE-bench 41.4% on Vals; AA Coding Index 20.1 |
 | mistral-small-4 | code_generation | 0.75 -> 0.80 | Mistral (vendor) says it beats gpt-oss-120b on LiveCodeBench; AA Coding Index 26.6 > Large 3's 20.1. Low confidence |
+
+## 2026-11-29 refresh
+
+All vendor pages below were read on 2026-11-29. Prices are Standard, non-batch, shortest-context tier.
+
+### Lifecycle and price changes since 2026-10-25
+
+| Change | Source |
+|---|---|
+| `gpt-5`, `gpt-5-mini`, `o3` shut down 2026-12-11: **removed** | https://developers.openai.com/api/docs/deprecations |
+| `gpt-4o`, `gpt-4o-mini` shut down 2027-01-14 (replacement `gpt-6-luna`): kept for now, `test_models_past_their_announced_shutdown_are_removed` forces removal | same |
+| `mistral-large-3` (`mistral-large-2512`) and `mistral-medium-3.5` deprecated, retire 2027-04-30: kept | https://docs.mistral.ai/models |
+| `gemini-3.8-flash` rises to $1.50 / $7.50 on 2027-01-01 (listed price $0.75 / $3.75 kept until then) | https://ai.google.dev/gemini-api/docs/pricing |
+| `gemini-4-carbon` / `gemini-4-argon` rise from $2 / $10 to **$4 / $20 on 2026-12-01**; Carbon entered at $4 / $20 | same |
+| `gpt-5.6-sol` promotional pricing ends 2026-11-30; OpenAI's page does not state the price after it. Kept at $4 / $20; re-check in December | https://developers.openai.com/api/docs/models/gpt-5.6-sol |
+| `claude-haiku-4-5-20251001`: still Active (retirement "not sooner than 2026-10-15", no deprecation notice); `claude-opus-4-5` deprecated 2026-11-23 (not in catalog) | https://platform.claude.com/docs/en/about-claude/model-deprecations |
+| Anthropic API version `2026-10-21` removes `temperature` / `top_p` / `top_k`. flux-os sends `anthropic-version: 2023-06-01`, where the existing `drop_params` handling still applies | same |
+| Groq: `gpt-oss-120b` / `gpt-oss-20b` not deprecated | https://console.groq.com/docs/deprecations |
+
+### New models
+
+| Model | Price | Context / max output | Specs source |
+|---|---|---|---|
+| `claude-fable-5-2` | $8 / $40 | 1M / 128K | https://platform.claude.com/docs/en/about-claude/models/overview |
+| `gpt-6.2-astra` | $8 / $40 | 1.05M / 128K | https://developers.openai.com/api/docs/models |
+| `gpt-6.2-sol` | $2 / $10 | 1.05M / 128K | same |
+| `gpt-6.1-terra` | $1 / $5 | 1.05M / 128K | same |
+| `gemini-4-hydrogen` | $1.50 / $7.50 | 1,048,576 / 65,536 | https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen |
+| `gemini-4-neon` | $3 / $15 | 1,048,576 / 65,536 (assumed same as Hydrogen; Neon's page not read) | pricing page |
+| `gemini-4-carbon` | $4 / $20 | 1,048,576 / 65,536 (assumed, page not read) | pricing page |
+| `gemini-3.5-flash-lite` | $0.30 / $2.50 | 1,048,576 / 65,536 | 2026-10-25 notes above |
+
+The three GPT-6.x additions are `tools: false` by analogy with the other GPT-5.6/6.x models (Chat Completions
+rejected function tools with reasoning effort in the 2026-10-25 live run). Not live-tested.
+
+Not added: `gemini-4-argon` (at $4 / $20 from 2026-12-01 it is beaten by Hydrogen and Neon on price and on the
+Artificial Analysis index); `claude-mythos-5-2` (same price as Fable 5.2); `mistral-large-4` (`mistral-large-4-0`,
+model page 404, price and max output unverified); `gpt-6-sol`, `claude-opus-4-8` (not checked).
+
+### Benchmarks used for ratings
+
+One cross-vendor source was used for ordering: the **Artificial Analysis leaderboard** (Intelligence Index v5.0.2,
+read 2026-11-29 through its data API), at each model's **default effort** (Anthropic's documented defaults:
+Fable 5.2 high, Opus 5.5 medium, Sonnet 5.5 high, Haiku 5.5 medium; OpenAI medium; Gemini 4 high).
+
+| Model (default effort) | AA index | Terminal-Bench 4.0 | HLE | GDPval-AA |
+|---|---|---|---|---|
+| Claude Fable 5.2 (high) | 61.9 | 0.595 | 0.661 | 1719 |
+| Gemini 4 Carbon (high) | 60.1 | 0.651 | - | 1733 |
+| Gemini 4 Neon (high) | 59.8 | 0.616 | - | - |
+| GPT-6.2 Astra (medium) | 57.0 | 0.585 | - | - |
+| GPT-6.2 Sol (medium) | 52.4 | 0.560 | - | - |
+| Gemini 4 Hydrogen (high) | 51.0 | 0.540 | - | - |
+| Claude Opus 5.5 (medium) | 48.3 | 0.525 | 0.547 | 1590 |
+| Claude Sonnet 5.5 (high) | 41.5 | 0.439 | 0.458 | 1551 |
+| GPT-6.1 Terra (medium) | 38.1 | 0.323 | 0.402 | 1325 |
+| Claude Haiku 5.5 (medium) | 24.6 | 0.151 | 0.337 | 1283 |
+| GPT-6 Luna (medium) | 18.5 | 0.025 | 0.282 | 1271 |
+| Gemini 3.5 Flash-Lite | 11.7 | 0.010 | 0.188 | 995 |
+| Gemini 3.1 Pro Preview | - | 0.040 | 0.470 | 799 |
+| gpt-oss-120b (high) | 3.8 | 0.000 | 0.196 | 616 |
+| gpt-oss-20b (high) | - | 0.000 | 0.109 | 347 |
+| Mistral Medium 3.5 | 4.6 | 0.000 | 0.137 | 769 |
+| Mistral Small 4 (reasoning) | 4.3 | 0.000 | 0.098 | 369 |
+
+Vendor tables used alongside it:
+- Fable 5.2 vs Fable 5.1 / Opus 5.5 / GPT-6 Astra / Gemini 4 Carbon: FrontierCode 2.0 49.1 / 32.4 / 45.5 / 42.8 / 41.1;
+  FrontierSWE v2 69.9 / 56.3 / 62.3 / 65.5 / 61.2; HLE (tools) 74.2 / 65.6 / 67.7 / 57.2 / -.
+  https://www.anthropic.com/claude-fable-and-mythos-5-2
+- Gemini 4 Neon vs Opus 5.5 vs GPT-6.2 Sol: Terminal-Bench 4.1 65.2 / 65.8 / 61.5; Terminal-Bench-Science 70.5 / 63.3 / 68.0;
+  CursorBench 4.1 Neon 65.4 vs Opus 58.1. https://deepmind.google/models/model-cards/gemini-4-neon/
+- Gemini 4 Hydrogen vs Sonnet 5.5 vs GPT-6.1 Terra: Terminal-Bench 4.1 57.0 / 63.9 / -; HLE-Diamond 58.8 / 53.3 / 47.3;
+  OSWorld-2.1 77.6 / 83.9 / 74.2; Agents' Last Exam 71.6 / 60.4 / 69.8. Hydrogen 57.0 vs 3.8 Flash 18.2 on Terminal-Bench 4.1.
+  https://deepmind.google/models/model-cards/gemini-4-hydrogen/
+- GPT-6.2 Astra / Sol: +5.2 points on Agents' Last Exam and +9 on Terminal-Bench-Science over GPT-6 Astra; Sol within
+  0.5 of Astra on FrontierCode 2.0. https://openai.com/index/introducing-gpt-6-2-astra-sol/ (charts; figures from the text)
+
+### Rating changes (ordinal, sizes are judgement)
+
+- New models are placed by the tables above: Fable 5.2 is top on code and reasoning (0.98); Carbon/Neon/6.2 Astra sit
+  with Opus 5.5; 6.2 Sol sits above Sonnet 5.5 and below 6.2 Astra; Hydrogen sits beside Sonnet 5.5 (above on
+  reasoning and analysis, below on code, as Google's own card shows); 6.1 Terra sits between Haiku 5.5 and Sonnet 5.5;
+  3.5 Flash-Lite copies 3.1 Flash-Lite's row except reasoning.
+- reasoning re-ordered by HLE: `gpt-6-luna` 0.88 -> 0.76, `gpt-5.6-luna` 0.88 -> 0.74, `gpt-oss-120b` 0.86 -> 0.73,
+  `gpt-oss-20b` 0.80 -> 0.66, `mistral-medium-3.5` 0.78 -> 0.70, `mistral-small-4` 0.70 -> 0.66, `gemini-3.1-pro-preview`
+  0.93 -> 0.90. Each of these was rated at or above a model that beats it on HLE.
+- No HLE number, ordered by successor / AA index: `gemini-3.1-flash-lite` 0.85 -> 0.70 (below its successor 3.5
+  Flash-Lite), `gemini-3.8-flash` 0.89 -> 0.82 (AA index 31, near Haiku 5.5 at high effort, far below Hydrogen),
+  `gemini-3-flash-preview` 0.90 -> 0.78, `gpt-6.1-sol` 0.95 -> 0.93, `gpt-5.6-sol` 0.95 -> 0.92 and `gpt-5.6-terra`
+  0.91 -> 0.86 (each below its successor).
+- function_calling by Terminal-Bench 4.0: `gpt-6-luna` 0.85 -> 0.82 and `gpt-5.6-luna` 0.85 -> 0.80 (below Haiku 5.5's
+  0.84); `gemini-3.8-flash` and `gemini-3-flash-preview` 0.86 -> 0.82 (3.8 Flash is a third of Hydrogen on
+  Terminal-Bench 4.1). Code generation for those two Gemini models 0.87 / 0.86 -> 0.85.
+- analysis: `gpt-6-luna` 0.86 -> 0.81, `gpt-5.6-luna` 0.86 -> 0.80 (below Haiku 5.5 on GDPval-AA).
+
+Effect on routing: reasoning prompts of mid complexity no longer land on the $0.10 tier. The README's primes example
+now picks `gpt-6.1-terra` ($1 / $5) instead of `gpt-6-luna`. Revert the reasoning cells above if cost matters more
+than the HLE ordering for your workload.
