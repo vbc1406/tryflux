@@ -36,6 +36,10 @@ is **rerouted** to the next-best model, on a different provider first.
 - **Three API formats in, any provider out.** Chat Completions, the Responses API and Anthropic Messages, translated to OpenAI, Anthropic, Gemini, Groq or Mistral, which `auto` routes across. DeepSeek, OpenRouter and Ollama are reachable only by pinning `provider/model` (for example `deepseek/deepseek-chat`). To send flux-os's OpenAI traffic to another OpenAI-compatible server, set `OPENAI_BASE_URL` (or `OLLAMA_BASE_URL` for Ollama) before starting `flux-os serve`.
 - **Fast.** Pure-Python heuristics, no LLM in the decision path, typically 0.1 to 0.5 ms per decision for short prompts, growing with prompt length (about 10 ms at 20 KB).
 
+> **Running agents for customers or a team?** flux-os shows spend; [Flux](#flux-for-teams) enforces it, with
+> hard budgets per agent run, daily caps per customer and overall, and per-customer rate limits.
+> [vandith@getsflux.com](mailto:vandith@getsflux.com)
+
 ## Quickstart
 
 ```bash
@@ -195,6 +199,21 @@ when one is set (the page asks for it and keeps it for the tab only). Costs use 
 estimate, not an invoice. Spend history is in memory until you set `FLUX_OS_USAGE_FILE=~/.flux-os/usage.jsonl`;
 `FLUX_OS_MONTHLY_BUDGET` sets the default budget (it can also be set in the page). The budget is shown, not
 enforced.
+
+## Flux for teams
+
+flux-os is free and MIT-licensed, and it stays that way. **Flux** is the commercial version for teams that
+run agents in production, especially for their own customers. flux-os shows what you spend; Flux enforces
+limits:
+
+- **Hard budgets per agent run.** Cap a whole agent run by cost and number of steps. As the run nears its
+  cap, Flux switches to cheaper routing, warns, and then stops the run before it overspends.
+- **Daily caps per customer and across all customers,** tied to the API key, so a caller can't get around a
+  cap by changing a request field.
+- **Per-customer rate limits and isolation** for serving many customers from one deployment.
+- Routing that learns from your own traffic, and fallback chains specific to each kind of failure.
+
+Contact: [vandith@getsflux.com](mailto:vandith@getsflux.com)
 
 ## Endpoints
 
