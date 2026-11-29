@@ -1,0 +1,5 @@
+# generated locally; never commit (the key and credentials are local-only)
+.flux_local_key
+files/
+logs/
+results.jsonl
