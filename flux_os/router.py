@@ -13,6 +13,7 @@ Deterministic, explainable, no network calls.
 from __future__ import annotations
 
 import os
+import re
 import sys
 import threading
 from collections import OrderedDict
@@ -42,6 +43,16 @@ _DIRECTIVES = {
 BAR_BASE = 0.72
 BAR_SLOPE = 0.22
 TOOL_BAR_MIN = 0.80
+# Agent loops whose tools change things (send, delete, pay, ...) need a model that tracks what it
+# already did: in a live benchmark Haiku 5.5 re-sent an already-sent email in 3 of 5 replays of one
+# request, Sonnet 5.5 in 0 of 10. Override with FLUX_OS_ACTION_TOOL_BAR (0 turns it off).
+ACTION_TOOL_BAR = 0.88
+_ACTION_VERBS = frozenset(
+    "send email mail post publish delete remove drop destroy create insert add update write edit modify "
+    "set patch put upload move rename pay charge refund transfer withdraw deposit purchase buy order book "
+    "cancel schedule invite submit approve reject execute run deploy merge commit push sms notify dial tweet "
+    "reply forward".split()
+)
 CHEAP_BAR_DISCOUNT = 0.06
 # Ratings are editorial and rounded to 0.01, so a model within this distance of the bar counts as
 # clearing it (otherwise a 0.002 shortfall buys a pricier model with no measurable quality gain).
@@ -52,6 +63,31 @@ class RoutingError(Exception):
     """No model can serve the request (bad pin, no keys, or no capable model)."""
 
     status_code = 400
+
+
+_READ_VERBS = frozenset(
+    "get list search lookup look read fetch find query check view describe show count retrieve load "
+    "inspect preview validate verify estimate calculate compute".split()
+)
+
+
+def _name_words(name: str) -> list[str]:
+    name = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", name)
+    return [w for w in re.split(r"[^a-zA-Z0-9]+", name.lower()) if w]
+
+
+def has_action_tools(tools: list[Any] | None) -> bool:
+    """True when any offered tool's name contains an action verb (send_email, deleteRecord, ...)."""
+    for t in tools or []:
+        if not isinstance(t, dict):
+            continue
+        fn = t.get("function") if isinstance(t.get("function"), dict) else t
+        words = _name_words(str(fn.get("name") or ""))
+        if words and words[0] in _READ_VERBS:
+            continue  # get_order_status, search_messages: reads that mention a noun like "order"
+        if any(w in _ACTION_VERBS for w in words):
+            return True
+    return False
 
 
 def parse_directive(model: str | None) -> tuple[str | None, str | None]:
@@ -139,6 +175,8 @@ class Router:
         if quality_tolerance < 0:
             raise ValueError("quality_tolerance must be >= 0")
         self.quality_tolerance = quality_tolerance
+        raw = os.environ.get("FLUX_OS_ACTION_TOOL_BAR")
+        self.action_tool_bar = float(raw) if raw not in (None, "") else ACTION_TOOL_BAR
         self.allow_oversize = os.environ.get("FLUX_OS_ALLOW_OVERSIZE", "").strip().lower() in (
             "1",
             "true",
@@ -269,8 +307,11 @@ class Router:
             )
 
         bar = BAR_BASE + BAR_SLOPE * analysis.complexity + self.quality_offset
+        acting = analysis.needs_tools and self.action_tool_bar > 0 and has_action_tools(tools)
         if analysis.needs_tools:
             bar = max(bar, TOOL_BAR_MIN)
+        if acting:
+            bar = max(bar, self.action_tool_bar)
         if mode == "cheap":
             bar -= CHEAP_BAR_DISCOUNT
         bar = max(0.0, min(bar, 0.99))
@@ -295,6 +336,8 @@ class Router:
             ranked += sorted(failing, key=lambda m: (-quality(m), cost(m)))
 
         signals = list(analysis.signals)
+        if acting:
+            signals.append("action_tools")
         held = self._tool_loop_model(messages) if analysis.agent_step == "tool_result" else None
         if held:
             match = next((m for m in ranked if m.id == held), None)

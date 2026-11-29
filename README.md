@@ -137,7 +137,7 @@ request ─► classify ─► filter ─► quality bar ─► rank ─► call
 
 1. **Classify.** Task type (`code_generation`, `code_review`, `reasoning`, `analysis`, `creative_writing`, `summarization`, `extraction`, `translation`, `classification`, `simple_qa`, `conversation`, ...) and a 0–1 complexity score from signals like constraints, math, domain difficulty, multi-part questions, and prompt length.
 2. **Filter.** Only models whose provider has a key, and that support what the request needs: tools, images, JSON mode, and a large enough context window.
-3. **Set a bar.** Harder requests need higher-rated models. Tool-calling agent steps use a bar of at least 0.80 (and are scored on the average of the task and function-calling ratings). The `FLUX_OS_QUALITY_TOLERANCE` band (default 0.02) applies on top.
+3. **Set a bar.** Harder requests need higher-rated models. Tool-calling agent steps use a bar of at least 0.80 (and are scored on the average of the task and function-calling ratings), raised to 0.88 when a tool's name says it acts on the world (`send_email`, `delete_record`, `create_invoice`, ...; names starting with a read verb such as `get_` or `search_` don't count), because cheap models in a live benchmark repeated already-done actions. The `FLUX_OS_QUALITY_TOLERANCE` band (default 0.02) applies on top.
 4. **Rank.** Models that clear the bar are sorted by estimated cost for this request, and the rest follow by quality. That ordered list is also the reroute order.
 5. **Call, and reroute on failure.** Rate limits, 5xx errors, timeouts, auth errors, unknown models and capability errors move the request to the next candidate, trying other providers before the one that failed. Plain bad requests (a 400) are returned as they are, and streams are only rerouted before the first token.
 
@@ -204,6 +204,7 @@ Everything works with nothing but provider keys. For more control:
 | `FLUX_OS_REROUTE_PINNED` | off | Let pinned models fall back too (per request: `X-Flux-Reroute: true`) |
 | `FLUX_OS_ALLOW_OVERSIZE` | off | Forward a pinned catalog model's request even when the input exceeds its context window (default: loud 400, nothing sent) |
 | `FLUX_OS_MAX_ATTEMPTS` | `3` | Models to try before giving up |
+| `FLUX_OS_ACTION_TOOL_BAR` | `0.88` | Minimum quality bar for agent steps whose tools act (send, delete, pay, ...); `0` turns it off |
 | `FLUX_OS_RATE_LIMIT_COOLDOWN` | `30` | Seconds a model that answered 429 is tried last (the provider's `Retry-After` wins when sent; `0` turns it off) |
 | `FLUX_OS_QUALITY_TOLERANCE` | `0.02` | A model rated within this distance below the quality bar still counts as clearing it (`0` = strict bar) |
 | `FLUX_OS_QUALITY_OFFSET` | `0` | Shift every quality bar, e.g. `0.05` for stricter or `-0.05` for cheaper |
