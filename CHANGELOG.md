@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Fixed (agent workflows, found in a live n8n benchmark on 2026-11-29)
+- **Gemini could not continue a tool loop another model started.** After a reroute (for example from gpt-oss after a Groq 429) Gemini 3 answered 400 "Function call is missing a thought_signature" 48 times out of 48. Assistant steps Gemini did not produce now carry Google's documented placeholder signature (`skip_thought_signature_validator`); Gemini's own signed steps are unchanged.
+- **GPT-5.6 / 6.x can call tools.** OpenAI refuses function tools with reasoning on Chat Completions for these models, so they were `tools: false`. Tool requests for them now go to `/v1/responses` (stateless, `store: false`) and the reply, streamed or not, is translated back. Checked live for `gpt-6-luna`, `gpt-6.2-sol` and `gpt-6.2-astra` (`tests/test_live_openai_tools.py`, formerly `test_live_astra.py`).
+
+### Changed (agent workflows)
+- A model that answers 429 is tried last for `FLUX_OS_RATE_LIMIT_COOLDOWN` seconds (default 30; the provider's `Retry-After` wins), instead of first again on the next request. It is demoted, never dropped.
+- Agent steps whose tools act on the world (tool names with send, delete, create, pay, transfer, book, ...; names starting with a read verb such as `get_` or `search_` don't count) use a quality bar of at least `FLUX_OS_ACTION_TOOL_BAR` (default 0.88; `0` turns it off). Claude Haiku 5.5 re-sent an already-sent email in 3 of 5 replays of one captured request; Sonnet 5.5 in 0 of 10.
+- Effect in the benchmark (n8n AI agent sending emails, 120 runs across all providers / no Anthropic, auto / cheap / fast): 82 -> 101 correct runs; the trap-laden task went from 1-7/10 to 10/10 in auto and fast modes, with zero reroutes (66 before). Auto mode costs about $0.004-0.005 per run (was $0.001-0.002 with Anthropic, $0.0098 without). Cheap mode now uses `gpt-6-luna` and fell to 0-1/10 on the trap task (was 3-4/10): use auto for agents that send or change things.
+
 ### Changed
 - Catalog refresh, 2026-11-29 (35 models, was 30). Sources and numbers in `docs/catalog-sources.md`.
   - Added `claude-fable-5-2` ($8/$40, cheaper and stronger than Fable 5.1), `gpt-6.2-sol` ($2/$10), `gpt-6.2-astra` ($8/$40), `gpt-6.1-terra` ($1/$5), `gemini-4-hydrogen` ($1.50/$7.50), `gemini-4-neon` ($3/$15), `gemini-4-carbon` ($4/$20, the price from 2026-12-01) and `gemini-3.5-flash-lite` ($0.30/$2.50, Google's replacement for 3.1 Flash-Lite).
