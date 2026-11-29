@@ -18,4 +18,13 @@ services:
       - FLUX_OS_API_KEY=${FLUX_OS_API_KEY:?set FLUX_OS_API_KEY to a secret that clients will send as their API key}
       - FLUX_OS_ROUTE_ALL
       - FLUX_OS_DEFAULT_MODE
+      # Operator policy: switch models or providers off (FLUX_OS_DISABLE=gpt-4o,provider:mistral) or allow-list them.
+      - FLUX_OS_DISABLE
+      - FLUX_OS_ONLY_MODELS
+      - FLUX_OS_MAX_ATTEMPTS
+      - FLUX_OS_RATE_LIMIT_COOLDOWN
+      - FLUX_OS_ACTION_TOOL_BAR
+      # Dashboard (http://localhost:8000/dashboard): budget shown, and an optional spend history file.
+      - FLUX_OS_MONTHLY_BUDGET
+      - FLUX_OS_USAGE_FILE
     restart: unless-stopped

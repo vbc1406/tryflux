@@ -12,6 +12,7 @@ Deterministic, explainable, no network calls.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import sys
@@ -233,8 +234,9 @@ class Router:
 
     def _log_unknown_tool_call(self, call_id: str) -> None:
         """Once per id: this process never issued it (restart, another replica, or a foreign client)."""
-        if self._unknown_logged.get(call_id) is None:
-            self._unknown_logged.put(call_id, "1")
+        key = call_id if len(call_id) <= 128 else "sha256:" + hashlib.sha256(call_id.encode()).hexdigest()
+        if self._unknown_logged.get(key) is None:
+            self._unknown_logged.put(key, "1")
             print(
                 f"flux-os: tool result for unknown tool_call_id {call_id[:40]!r}; "
                 "routing it fresh (the issuing model is not remembered across restarts or replicas)",

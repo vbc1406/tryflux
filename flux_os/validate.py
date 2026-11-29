@@ -22,6 +22,20 @@ def _int(v: Any) -> bool:
 MAX_N = 8
 
 
+def _unsafe_char(c: str) -> bool:
+    """Control and invisible characters that must not reach headers or operator logs: C0/C1 controls,
+    DEL, zero-width and bidi marks, and the Unicode line/paragraph separators."""
+    o = ord(c)
+    return (
+        o < 32
+        or 127 <= o <= 159
+        or 0x200B <= o <= 0x200F
+        or 0x2028 <= o <= 0x202E
+        or 0x2066 <= o <= 0x2069
+        or o == 0xFEFF
+    )
+
+
 def _fail(msg: str) -> RoutingError:
     return RoutingError(msg)
 
@@ -30,7 +44,7 @@ def _check_scalars(body: dict[str, Any], *, int_keys: tuple[str, ...], num_keys:
     model = body.get("model")
     if model is not None and not isinstance(model, str):
         raise _fail("'model' must be a string")
-    if model is not None and (len(model) > 256 or any(ord(c) < 32 or ord(c) == 127 for c in model)):
+    if model is not None and (len(model) > 256 or any(_unsafe_char(c) for c in model)):
         raise _fail("'model' is not a valid model name")
     for key in int_keys:
         v = body.get(key)

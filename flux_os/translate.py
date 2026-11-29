@@ -636,7 +636,8 @@ def responses_request_to_chat(
                 and last.get("role") == "assistant"
                 and (last.get("tool_calls") or not last.get("content"))
             ):
-                last.setdefault("tool_calls", []).append(call)
+                # copy before appending: ``last`` may be the stored turn from previous_response_id history
+                messages[-1] = {**last, "tool_calls": [*(last.get("tool_calls") or []), call]}
             else:
                 messages.append({"role": "assistant", "content": None, "tool_calls": [call]})
         elif kind == "function_call_output":
