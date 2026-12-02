@@ -4,6 +4,7 @@
 
 ### Security
 - **Behavior change:** `create_app()` raises `RuntimeError` when there is no API key, `local_only` is false and `FLUX_OS_ALLOW_UNAUTHENTICATED` is not set. It used to serve with no authentication.
+- Dashboard responses send a strict Content-Security-Policy, `X-Frame-Options: DENY`, `nosniff` and `no-referrer`.
 - Optional `FLUX_OS_ADMIN_KEY`: when set it is the only key for `/v1/flux/*`, and it does not open the model endpoints.
 - README: production checklist.
 - CI scans the full git history for secrets with a pinned gitleaks.

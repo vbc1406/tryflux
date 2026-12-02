@@ -21,7 +21,7 @@ function h(tag, attrs, ...kids) {
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v == null || v === false) continue;
     if (k === "class") el.className = v;
-    else if (k === "style") el.style.cssText = v;
+    else if (k === "style") for (const [prop, value] of Object.entries(v)) el.style.setProperty(prop, value);
     else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
     else el.setAttribute(k, v === true ? "" : v);
   }
@@ -80,7 +80,7 @@ function ago(ts) {
 }
 function pName(p) { return PROVIDER_LABEL[p] || p || "unknown"; }
 function pColor(p) { return PROVIDER_ORDER.includes(p) ? `var(--p-${p})` : "var(--p-other)"; }
-function swatch(p) { return h("span", { class: "sw", style: `background:${pColor(p)}` }); }
+function swatch(p) { return h("span", { class: "sw", style: { background: pColor(p) } }); }
 
 // ── API ─────────────────────────────────────────────────────────────────────
 function key() { return sessionStorage.getItem("flux-key") || ""; }
@@ -228,7 +228,7 @@ function healthStrip(calls) {
 
 function shareBar(p, frac) {
   if (!frac) return h("span", { class: "muted" }, "–");
-  return h("div", { class: "share" }, h("span", { class: "bar", style: `width:${Math.max(2, frac * 100)}px;background:${pColor(p)}` }), h("span", { class: "pct" }, `${Math.round(frac * 100)}%`));
+  return h("div", { class: "share" }, h("span", { class: "bar", style: { width: `${Math.max(2, frac * 100)}px`, background: pColor(p) } }), h("span", { class: "pct" }, `${Math.round(frac * 100)}%`));
 }
 
 async function togglePause(name, paused, input) {

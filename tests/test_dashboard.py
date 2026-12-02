@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 import httpx
 import pytest
@@ -157,3 +158,33 @@ def test_summary_buckets_by_month_and_projects_spend() -> None:
     assert s["totals"]["today"]["requests"] == 1 and s["totals"]["today"]["errors"] == 1
     assert 1.9 < s["projected_month_spend"] < 2.2  # $1 in 14.5 days of a 30-day month
     assert [d["day"] for d in s["daily"]][-1] == "2026-11-15" and len(s["daily"]) == 14
+
+
+@pytest.mark.parametrize(
+    "path", ["/dashboard", "/dashboard/", "/dashboard/app.js", "/dashboard/app.css", "/dashboard/nope"]
+)
+async def test_dashboard_security_headers(http, path: str) -> None:
+    r = await http.get(path)
+    csp = r.headers["content-security-policy"]
+    for directive in (
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self'",
+        "img-src 'self' data:",
+        "connect-src 'self'",
+        "frame-ancestors 'none'",
+        "base-uri 'none'",
+        "form-action 'none'",
+    ):
+        assert directive in csp.split("; ")
+    assert "unsafe" not in csp
+    assert r.headers["x-frame-options"] == "DENY"
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["referrer-policy"] == "no-referrer"
+
+
+async def test_dashboard_files_have_nothing_the_csp_would_block(http) -> None:
+    page = (await http.get("/dashboard")).text
+    script = (await http.get("/dashboard/app.js")).text
+    assert not re.search(r"<style|\sstyle=|\son[a-z]+=|<script(?![^>]*\ssrc=)", page)
+    assert not re.search(r"cssText|setAttribute\(\s*[\"']style|innerHTML|\beval\(|style: [`\"']", script)

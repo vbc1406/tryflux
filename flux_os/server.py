@@ -46,6 +46,18 @@ from .validate import validate_anthropic_body, validate_chat_request, validate_r
 
 DIRECTIVES = ("auto", "flux-cheap", "flux-fast")
 
+# The dashboard loads only its own files, runs no inline script or style, and can't be framed.
+DASHBOARD_HEADERS = {
+    "cache-control": "no-store",
+    "content-security-policy": (
+        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+        "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+    ),
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "no-referrer",
+}
+
 
 def _header_safe(value: str) -> str:
     """Model ids can echo a client-supplied pass-through name: keep response headers printable ASCII."""
@@ -348,13 +360,13 @@ def create_app(
     @app.get("/dashboard", include_in_schema=False)
     @app.get("/dashboard/", include_in_schema=False)
     async def dashboard() -> Response:
-        return HTMLResponse(_asset("index.html"), headers={"cache-control": "no-store"})
+        return HTMLResponse(_asset("index.html"), headers=DASHBOARD_HEADERS)
 
     @app.get("/dashboard/{name}", include_in_schema=False)
     async def dashboard_asset(name: str) -> Response:
         if name not in _assets:
-            return _openai_error(404, "not found")
-        return Response(_asset(name), media_type=_assets[name], headers={"cache-control": "no-store"})
+            return _openai_error(404, "not found", headers=DASHBOARD_HEADERS)
+        return Response(_asset(name), media_type=_assets[name], headers=DASHBOARD_HEADERS)
 
     @app.get("/v1/flux/status")
     async def flux_status() -> dict[str, Any]:

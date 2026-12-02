@@ -91,6 +91,10 @@ async def test_non_ascii_passthrough_model_keeps_headers_valid(keys, fake) -> No
         ({"host": "rebind.evil.example:8000"}, 403),  # DNS rebinding
         ({"host": "localhost:8000", "origin": "http://evil.example"}, 403),  # cross-site POST
         ({"host": "localhost:8000", "origin": "null"}, 403),  # sandboxed iframe / data: URL
+        ({"host": "evil.com"}, 403),
+        ({"host": "localhost:8000", "origin": "http://evil.com"}, 403),
+        ({"host": "127.0.0.1.evil.com"}, 403),  # loopback name as a subdomain
+        ({"host": "127.0.0.1.nip.io:8000"}, 403),  # DNS rebinding through a wildcard DNS service
     ],
 )
 async def test_local_only_server_checks_host_and_origin(keys, fake, headers: dict, status: int) -> None:
@@ -346,3 +350,10 @@ def test_an_admin_key_alone_does_not_satisfy_create_app(flux, monkeypatch: pytes
     monkeypatch.setenv("FLUX_OS_ADMIN_KEY", "admin")
     with pytest.raises(RuntimeError):
         create_app(flux)
+
+
+@pytest.mark.parametrize("headers", [{"host": "127.0.0.1.evil.com"}, {"origin": "http://evil.com"}])
+async def test_local_guard_covers_the_dashboard_api(keys, fake, headers: dict) -> None:
+    async with _client(fake, local_only=True) as c:
+        for method, path, body in ADMIN_ROUTES:
+            assert (await c.request(method, path, json=body, headers=headers)).status_code == 403
