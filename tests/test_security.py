@@ -281,3 +281,68 @@ def test_create_app_key_from_the_environment(flux, monkeypatch: pytest.MonkeyPat
 def test_create_app_unauthenticated_override(flux, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("FLUX_OS_ALLOW_UNAUTHENTICATED", "1")
     assert create_app(flux)
+
+
+# ── FLUX_OS_ADMIN_KEY separates the dashboard API from the model API ────────────────────────────
+ADMIN_ROUTES = [
+    ("GET", "/v1/flux/status", None),
+    ("GET", "/v1/flux/usage", None),
+    ("POST", "/v1/flux/providers/openai", {"paused": False}),
+]
+
+
+def _bearer(key: str) -> dict:
+    return {"authorization": f"Bearer {key}"}
+
+
+@pytest.mark.parametrize(("method", "path", "body"), ADMIN_ROUTES)
+async def test_admin_key_is_the_only_key_for_flux_routes(
+    keys, fake, monkeypatch: pytest.MonkeyPatch, method: str, path: str, body: dict | None
+) -> None:
+    monkeypatch.setenv("FLUX_OS_ADMIN_KEY", "admin")
+    async with _client(fake, api_key="secret") as c:
+        assert (await c.request(method, path, json=body)).status_code == 401
+        assert (await c.request(method, path, json=body, headers=_bearer("secret"))).status_code == 401
+        assert (await c.request(method, path, json=body, headers=_bearer("admin"))).status_code == 200
+        assert (await c.request(method, path, json=body, headers={"x-api-key": "admin"})).status_code == 200
+
+
+@pytest.mark.parametrize("path", ["/v1/chat/completions", "/v1/messages", "/v1/responses", "/v1/route"])
+async def test_admin_key_does_not_open_the_model_api(
+    keys, fake, monkeypatch: pytest.MonkeyPatch, path: str
+) -> None:
+    monkeypatch.setenv("FLUX_OS_ADMIN_KEY", "admin")
+    async with _client(fake, api_key="secret") as c:
+        r = await c.post(path, json=CHAT, headers=_bearer("admin"))
+    assert r.status_code == 401
+    assert not fake.calls
+
+
+async def test_admin_prefix_needs_the_trailing_slash(keys, fake, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FLUX_OS_ADMIN_KEY", "admin")
+    async with _client(fake, api_key="secret") as c:
+        assert (await c.get("/v1/flux-other", headers=_bearer("admin"))).status_code == 401
+        assert (await c.get("/v1/flux-other", headers=_bearer("secret"))).status_code == 404
+
+
+async def test_admin_key_also_applies_to_a_local_only_server(
+    keys, fake, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FLUX_OS_ADMIN_KEY", "admin")
+    async with _client(fake, local_only=True) as c:
+        assert (await c.get("/v1/flux/status")).status_code == 401
+        assert (await c.get("/v1/flux/status", headers=_bearer("admin"))).status_code == 200
+        assert (await c.get("/v1/models")).status_code == 200
+
+
+async def test_without_an_admin_key_the_api_key_opens_flux_routes(keys, fake) -> None:
+    async with _client(fake, api_key="secret") as c:
+        for method, path, body in ADMIN_ROUTES:
+            assert (await c.request(method, path, json=body)).status_code == 401
+            assert (await c.request(method, path, json=body, headers=_bearer("secret"))).status_code == 200
+
+
+def test_an_admin_key_alone_does_not_satisfy_create_app(flux, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FLUX_OS_ADMIN_KEY", "admin")
+    with pytest.raises(RuntimeError):
+        create_app(flux)

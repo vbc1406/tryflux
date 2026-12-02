@@ -188,6 +188,7 @@ def create_app(
             "pass local_only=True (loopback only), or set FLUX_OS_ALLOW_UNAUTHENTICATED=1."
         )
     flux = flux or FluxOS()
+    admin_key = os.environ.get("FLUX_OS_ADMIN_KEY") or None  # when set, the only key for /v1/flux/*
     max_body_bytes = int(os.environ.get("FLUX_OS_MAX_BODY_BYTES", "10485760"))
     debug_errors = env_bool("FLUX_OS_DEBUG_ERRORS")
     history = _History()
@@ -260,12 +261,17 @@ def create_app(
         # scope["path"] is what the router matches; request.url is rebuilt from the client's Host header
         # on older Starlette versions, so it must not decide who needs a key.
         path = request.scope["path"]
-        if api_key and path.startswith("/v1/"):
+        required = None
+        if admin_key and path.startswith("/v1/flux/"):
+            required = admin_key
+        elif path.startswith("/v1/"):
+            required = api_key
+        if required:
             header = request.headers.get("authorization", "")
             token = (
                 header[7:] if header.lower().startswith("bearer ") else request.headers.get("x-api-key", "")
             )
-            if not secrets.compare_digest(token.encode(), api_key.encode()):
+            if not secrets.compare_digest(token.encode(), required.encode()):
                 if path.startswith("/v1/messages"):
                     return _anthropic_error(401, "invalid flux-os API key")
                 return _openai_error(401, "invalid flux-os API key", "authentication_error")
@@ -330,7 +336,7 @@ def create_app(
 
     # ── local dashboard ─────────────────────────────────────────────────────
     # The page and its assets carry no data; everything it shows comes from /v1/flux/*, which sits
-    # behind the same API key (or loopback guard) as the rest of the API.
+    # behind the same API key (or loopback guard) as the rest of the API, or FLUX_OS_ADMIN_KEY if set.
     _assets = {
         "app.js": "text/javascript; charset=utf-8",
         "app.css": "text/css; charset=utf-8",

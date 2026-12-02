@@ -195,7 +195,8 @@ for the whole server with `FLUX_OS_DEFAULT_MODE`.
 ![Recent requests with their fallback chain, and errors marked recovered or failed](docs/images/dashboard-requests.jpg)
 
 The page itself holds no data; it reads `/v1/flux/status` and `/v1/flux/usage`, which need `FLUX_OS_API_KEY`
-when one is set (the page asks for it and keeps it for the tab only). Costs use catalog list prices and are an
+when one is set, or `FLUX_OS_ADMIN_KEY` instead if that is set (the page asks for it and keeps it for the tab
+only). With a separate admin key, the route preview is unavailable because it uses the model API. Costs use catalog list prices and are an
 estimate, not an invoice. Spend history is in memory until you set `FLUX_OS_USAGE_FILE=~/.flux-os/usage.jsonl`;
 `FLUX_OS_MONTHLY_BUDGET` sets the default budget (it can also be set in the page). The budget is shown, not
 enforced.
@@ -241,6 +242,7 @@ Everything works with nothing but provider keys. For more control:
 | `OLLAMA_BASE_URL` | `http://localhost:11434/v1` | Ollama upstream for pinned `ollama/...` models. |
 | `FLUX_OS_ANTHROPIC_BASE_URL` | `https://api.anthropic.com` | Anthropic upstream. |
 | `FLUX_OS_API_KEY` | none | Clients must send it as `Authorization: Bearer ...` or `x-api-key`. **Set it whenever the server is reachable by others.** |
+| `FLUX_OS_ADMIN_KEY` | none | Separate key for `/v1/flux/*` (dashboard data and the pause switch). When set, only it opens those routes (`FLUX_OS_API_KEY` no longer does), and it does not open the model endpoints unless the two are equal. |
 | `FLUX_OS_ALLOWED_HOSTS` | none | Extra `Host` / `Origin` names accepted when flux-os runs on loopback **without** `FLUX_OS_API_KEY` (for example a local reverse proxy name). Loopback names are always accepted. |
 | `FLUX_OS_HOST` / `FLUX_OS_PORT` | `127.0.0.1` / `8000` | Bind address (`PORT` is honoured too) |
 | `FLUX_OS_DEFAULT_MODE` | `auto` | `auto`, `cheap` or `fast` |
@@ -309,6 +311,16 @@ off with `FLUX_OS_DISABLE=mistral-large-3` (or a whole provider with `FLUX_OS_DI
   flux-os beyond your own machine. flux-os itself speaks plain HTTP.
 - flux-os has **no rate limiting, budgets or spend caps**. Set spend limits at each provider
   (OpenAI, Anthropic, Google, ...) rather than relying on flux-os to stop runaway usage.
+
+### Production checklist
+
+- Generate `FLUX_OS_API_KEY` with `openssl rand -hex 32`.
+- Set only the provider keys you use.
+- Keep `FLUX_OS_DEBUG_ERRORS` off.
+- Never set `FLUX_OS_ALLOW_UNAUTHENTICATED` on a host others can reach.
+- Use your platform's secret manager, and never bake keys into images.
+- Set spend limits at each provider.
+- This is a single-operator gateway. It is not built for multi-tenant public hosting yet.
 
 To report a vulnerability, see [SECURITY.md](SECURITY.md).
 

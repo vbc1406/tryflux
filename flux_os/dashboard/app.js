@@ -393,7 +393,10 @@ async function preview(ev) {
         !(d.fallbacks || []).length ? h("span", { class: "muted" }, "no other model can take it") : null),
     );
   } catch (e) {
-    out.replaceChildren(h("div", { class: "pv-error" }, icon("x"), e.auth ? "Enter the API key first." : e.message));
+    const denied = state.status
+      ? "Route preview needs FLUX_OS_API_KEY. The key entered here is the admin key, which doesn't open the model API."
+      : "Enter the key first.";
+    out.replaceChildren(h("div", { class: "pv-error" }, icon("x"), e.auth ? denied : e.message));
   }
 }
 

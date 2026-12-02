@@ -16,6 +16,8 @@ services:
       # Required: the container listens on 0.0.0.0 inside, and flux-os refuses to start there without a key.
       # Clients send it as their API key. Example: FLUX_OS_API_KEY=$(openssl rand -hex 24) docker compose up -d
       - FLUX_OS_API_KEY=${FLUX_OS_API_KEY:?set FLUX_OS_API_KEY to a secret that clients will send as their API key}
+      # Optional separate key for the dashboard API (/v1/flux/*). When set, FLUX_OS_API_KEY no longer opens it.
+      - FLUX_OS_ADMIN_KEY
       - FLUX_OS_ROUTE_ALL
       - FLUX_OS_DEFAULT_MODE
       # Operator policy: switch models or providers off (FLUX_OS_DISABLE=gpt-4o,provider:mistral) or allow-list them.
