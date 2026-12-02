@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Security
+- `SECURITY.md` scope now covers the dashboard and its `/v1/flux/*` API.
+
+### Changed
+- `.gitignore` ignores `.env.*` (example, sample and template files are still tracked).
+- README: the data-handling statement about disk writes now matches `FLUX_OS_USAGE_FILE`.
+
 ## 0.3.0 (2026-11-29)
 
 ### Added

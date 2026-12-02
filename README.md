@@ -313,7 +313,8 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 - Prompts and responses go directly to the providers you configure, under those providers' own
   terms — flux-os does not add its own processing or retention.
-- flux-os writes nothing to disk and has no telemetry.
+- flux-os has no telemetry, and writes nothing to disk unless you set `FLUX_OS_USAGE_FILE` (a JSONL
+  usage ledger).
 - Recent Responses API turns (for `previous_response_id`) are held in memory only, bounded by
   count and total size, and are lost on restart.
 - The operator running flux-os is responsible for the provider terms and privacy law that apply to
