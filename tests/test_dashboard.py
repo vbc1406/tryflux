@@ -183,6 +183,12 @@ async def test_dashboard_security_headers(http, path: str) -> None:
     assert r.headers["referrer-policy"] == "no-referrer"
 
 
+@pytest.mark.parametrize("path", ["/dashboard", "/dashboard/", "/dashboard/app.js"])
+async def test_dashboard_answers_head_with_the_same_headers(http, path: str) -> None:
+    r = await http.head(path)
+    assert r.status_code == 200 and "frame-ancestors 'none'" in r.headers["content-security-policy"]
+
+
 async def test_dashboard_files_have_nothing_the_csp_would_block(http) -> None:
     page = (await http.get("/dashboard")).text
     script = (await http.get("/dashboard/app.js")).text

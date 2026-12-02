@@ -357,12 +357,12 @@ def create_app(
     def _asset(name: str) -> str:
         return resources.files("flux_os").joinpath("dashboard", name).read_text(encoding="utf-8")
 
-    @app.get("/dashboard", include_in_schema=False)
-    @app.get("/dashboard/", include_in_schema=False)
+    @app.api_route("/dashboard", methods=["GET", "HEAD"], include_in_schema=False)
+    @app.api_route("/dashboard/", methods=["GET", "HEAD"], include_in_schema=False)
     async def dashboard() -> Response:
         return HTMLResponse(_asset("index.html"), headers=DASHBOARD_HEADERS)
 
-    @app.get("/dashboard/{name}", include_in_schema=False)
+    @app.api_route("/dashboard/{name}", methods=["GET", "HEAD"], include_in_schema=False)
     async def dashboard_asset(name: str) -> Response:
         if name not in _assets:
             return _openai_error(404, "not found", headers=DASHBOARD_HEADERS)
