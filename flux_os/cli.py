@@ -9,6 +9,7 @@ import sys
 from typing import Any
 
 from ._version import __version__
+from .env import env_bool
 
 
 def _tools_stub() -> list[dict[str, Any]]:
@@ -53,7 +54,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
             "this port can spend your provider credits",
             file=sys.stderr,
         )
-        if not _env_bool("FLUX_OS_ALLOW_UNAUTHENTICATED"):
+        if not env_bool("FLUX_OS_ALLOW_UNAUTHENTICATED"):
             print(
                 "  refusing to start: set FLUX_OS_API_KEY, bind to 127.0.0.1, or set "
                 "FLUX_OS_ALLOW_UNAUTHENTICATED=1 to start anyway",
@@ -63,10 +64,6 @@ def cmd_serve(args: argparse.Namespace) -> int:
     local_only = host in ("127.0.0.1", "localhost", "::1") and not os.environ.get("FLUX_OS_API_KEY")
     uvicorn.run(create_app(flux, local_only=local_only), host=host, port=port, log_level=args.log_level)
     return 0
-
-
-def _env_bool(name: str) -> bool:
-    return os.environ.get(name, "").strip().lower() in ("1", "true", "yes", "on")
 
 
 def cmd_route(args: argparse.Namespace) -> int:

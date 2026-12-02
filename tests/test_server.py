@@ -25,12 +25,12 @@ TOOLS = [
 
 @pytest.fixture
 def http(app) -> httpx.AsyncClient:
-    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://flux")
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://localhost")
 
 
 @pytest.fixture
 def oai(http) -> AsyncOpenAI:
-    return AsyncOpenAI(base_url="http://flux/v1", api_key="unused", http_client=http)
+    return AsyncOpenAI(base_url="http://localhost/v1", api_key="unused", http_client=http)
 
 
 @pytest.fixture
@@ -59,8 +59,10 @@ async def test_body_limit(http, monkeypatch: pytest.MonkeyPatch) -> None:
     body = {"model": "auto", "messages": [{"role": "user", "content": "hi"}]}
 
     monkeypatch.setenv("FLUX_OS_MAX_BODY_BYTES", "10")
-    small_app = create_app(api_key="")
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=small_app), base_url="http://flux") as c:
+    small_app = create_app(api_key="", local_only=True)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=small_app), base_url="http://localhost"
+    ) as c:
         r = await c.post("/v1/chat/completions", json=body)
         assert r.status_code == 413
 
@@ -155,8 +157,10 @@ async def test_upstream_error_hygiene(http, fake, flux, monkeypatch: pytest.Monk
     assert "simulated 500" not in json.dumps(err)
 
     monkeypatch.setenv("FLUX_OS_DEBUG_ERRORS", "1")
-    debug_app = create_app(flux, api_key="")
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=debug_app), base_url="http://flux") as c:
+    debug_app = create_app(flux, api_key="", local_only=True)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=debug_app), base_url="http://localhost"
+    ) as c:
         r = await c.post("/v1/chat/completions", json=body)
         assert r.status_code == 500
         err = r.json()["error"]
@@ -166,7 +170,7 @@ async def test_upstream_error_hygiene(http, fake, flux, monkeypatch: pytest.Monk
 
 async def test_api_key_auth(flux) -> None:
     app = create_app(flux, api_key="secret")
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://flux") as c:
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://localhost") as c:
         body = {"model": "auto", "messages": [{"role": "user", "content": "hi"}]}
         assert (await c.post("/v1/chat/completions", json=body)).status_code == 401
         ok = await c.post("/v1/chat/completions", json=body, headers={"authorization": "Bearer secret"})
@@ -328,6 +332,6 @@ async def test_no_unauthenticated_schema_endpoints() -> None:
     from flux_os.server import create_app
 
     app = create_app(FluxOS(), api_key="secret")
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://f") as c:
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://localhost") as c:
         for path in ("/openapi.json", "/docs", "/redoc"):
             assert (await c.get(path)).status_code == 404, path

@@ -22,7 +22,7 @@ async def test_invisible_and_c1_characters_in_model_are_rejected(http_app, bad: 
 async def test_body_cap_counts_bytes_when_chunked_with_content_length(keys, fake, monkeypatch) -> None:
     monkeypatch.setenv("FLUX_OS_MAX_BODY_BYTES", "1000")
     flux = FluxOS(catalog=Catalog.load(), transport=httpx.MockTransport(fake.handler))
-    app = create_app(flux, api_key="")
+    app = create_app(flux, api_key="", local_only=True)
     big = b'{"model":"auto","messages":[{"role":"user","content":"' + b"x" * 5000 + b'"}]}'
     sent: list[dict] = []
 
@@ -68,7 +68,8 @@ async def test_provider_key_with_a_control_character_is_never_echoed(keys, fake,
     monkeypatch.setenv("FLUX_OS_DEBUG_ERRORS", "1")
     flux = FluxOS(catalog=Catalog.load())  # real transport: the key check runs before any connection
     http = httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=create_app(flux, api_key="")), base_url="http://localhost"
+        transport=httpx.ASGITransport(app=create_app(flux, api_key="", local_only=True)),
+        base_url="http://localhost",
     )
     r = await http.post(
         "/v1/chat/completions", json={"model": "gpt-5.5", "messages": [{"role": "user", "content": "hi"}]}

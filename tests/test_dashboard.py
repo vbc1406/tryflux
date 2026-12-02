@@ -78,7 +78,8 @@ async def test_only_providers_with_keys_are_routable(keys, monkeypatch, fake) ->
         monkeypatch.delenv(k)
     flux = FluxOS(catalog=Catalog.load(), transport=httpx.MockTransport(fake.handler))
     http = httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=create_app(flux, api_key="")), base_url="http://localhost"
+        transport=httpx.ASGITransport(app=create_app(flux, api_key="", local_only=True)),
+        base_url="http://localhost",
     )
     status = (await http.get("/v1/flux/status")).json()
     with_key = sorted(p["name"] for p in status["providers"] if p["has_key"])

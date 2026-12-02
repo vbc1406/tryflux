@@ -31,6 +31,7 @@ from starlette.requests import ClientDisconnect
 from ._version import __version__
 from .classifier import classify
 from .client import FluxOS, RouteInfo, UpstreamError, attempts_header, sanitize_reason
+from .env import env_bool
 from .providers import EMPTY_REPLY_MESSAGE, ProviderError
 from .router import MODES, RoutingError, parse_directive
 from .translate import (
@@ -176,11 +177,19 @@ def create_app(
 ) -> FastAPI:
     """``local_only``: the server is reachable only on loopback and has no API key (the zero-config
     ``flux-os serve``). Web pages the user visits can still reach it, so requests are refused unless
-    their Host and Origin are loopback names (or listed in FLUX_OS_ALLOWED_HOSTS)."""
-    flux = flux or FluxOS()
+    their Host and Origin are loopback names (or listed in FLUX_OS_ALLOWED_HOSTS).
+
+    Without an API key and without ``local_only`` the app would have no protection at all, so that
+    raises RuntimeError unless FLUX_OS_ALLOW_UNAUTHENTICATED is set."""
     api_key = api_key if api_key is not None else os.environ.get("FLUX_OS_API_KEY") or None
+    if not api_key and not local_only and not env_bool("FLUX_OS_ALLOW_UNAUTHENTICATED"):
+        raise RuntimeError(
+            "flux-os: refusing to create an unauthenticated app. Set FLUX_OS_API_KEY (or pass api_key=), "
+            "pass local_only=True (loopback only), or set FLUX_OS_ALLOW_UNAUTHENTICATED=1."
+        )
+    flux = flux or FluxOS()
     max_body_bytes = int(os.environ.get("FLUX_OS_MAX_BODY_BYTES", "10485760"))
-    debug_errors = os.environ.get("FLUX_OS_DEBUG_ERRORS", "").strip().lower() in ("1", "true", "yes", "on")
+    debug_errors = env_bool("FLUX_OS_DEBUG_ERRORS")
     history = _History()
 
     @asynccontextmanager

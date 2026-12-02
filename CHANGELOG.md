@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Security
+- **Behavior change:** `create_app()` raises `RuntimeError` when there is no API key, `local_only` is false and `FLUX_OS_ALLOW_UNAUTHENTICATED` is not set. It used to serve with no authentication.
 - `SECURITY.md` scope now covers the dashboard and its `/v1/flux/*` API.
 
 ### Changed

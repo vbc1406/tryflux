@@ -100,8 +100,8 @@ def gem() -> StrictGemini:
 @pytest.fixture
 def client(keys: None, gem: StrictGemini) -> httpx.AsyncClient:
     flux = FluxOS(catalog=Catalog.load(), transport=httpx.MockTransport(gem.handler))
-    app = create_app(flux, api_key="")
-    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://flux")
+    app = create_app(flux, api_key="", local_only=True)
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://localhost")
 
 
 def _first(model: str = GEMINI, **extra: Any) -> dict[str, Any]:

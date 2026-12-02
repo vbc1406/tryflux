@@ -125,7 +125,8 @@ def oai() -> FakeOpenAI:
 def http(keys: None, oai: FakeOpenAI) -> httpx.AsyncClient:
     flux = FluxOS(catalog=Catalog.load(), transport=httpx.MockTransport(oai.handler))
     return httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=create_app(flux, api_key="")), base_url="http://f"
+        transport=httpx.ASGITransport(app=create_app(flux, api_key="", local_only=True)),
+        base_url="http://localhost",
     )
 
 

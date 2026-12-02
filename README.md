@@ -257,7 +257,7 @@ Everything works with nothing but provider keys. For more control:
 | `FLUX_OS_ONLY_MODELS` / `FLUX_OS_DISABLE` | | Comma-separated model ids or `provider:<name>` |
 | `FLUX_OS_TIMEOUT` | `120` | Upstream timeout in seconds |
 | `FLUX_OS_MAX_BODY_BYTES` | `10485760` (10 MiB) | Max request body size; larger requests get a 413 |
-| `FLUX_OS_ALLOW_UNAUTHENTICATED` | off | Let `flux-os serve` start on a non-loopback host without `FLUX_OS_API_KEY` |
+| `FLUX_OS_ALLOW_UNAUTHENTICATED` | off | Let `flux-os serve` start on a non-loopback host, or `create_app()` build an app, without `FLUX_OS_API_KEY` |
 | `FLUX_OS_DEBUG_ERRORS` | off | Return full upstream error detail in HTTP responses instead of a generic message |
 
 ### Claude Code
@@ -290,6 +290,9 @@ off with `FLUX_OS_DISABLE=mistral-large-3` (or a whole provider with `FLUX_OS_DI
 - **Set `FLUX_OS_API_KEY`** and require it on every request. `flux-os serve` refuses to start on a
   non-loopback host without it (override with `FLUX_OS_ALLOW_UNAUTHENTICATED=1` if you understand
   the risk).
+- **Calling `create_app()` yourself** (your own uvicorn or ASGI deployment) follows the same rule: with
+  no API key it raises `RuntimeError`. Set `FLUX_OS_API_KEY` (or pass `api_key=`), pass
+  `local_only=True` if the app is reachable on loopback only, or set `FLUX_OS_ALLOW_UNAUTHENTICATED=1`.
 - **Bind to localhost** (`FLUX_OS_HOST=127.0.0.1`, the default) unless you have a reason not to.
   Without a key on localhost, flux-os still refuses requests whose `Host` or `Origin` is not a loopback
   name, so a web page you visit cannot spend your credits through your browser (CSRF / DNS rebinding).

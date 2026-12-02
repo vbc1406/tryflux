@@ -17,8 +17,9 @@ CHAT = {"model": "auto", "messages": [{"role": "user", "content": "hi"}], "max_t
 def _client(fake, **app_kwargs) -> httpx.AsyncClient:
     flux = FluxOS(catalog=Catalog.load(), transport=httpx.MockTransport(fake.handler))
     app_kwargs.setdefault("api_key", "")
+    app_kwargs.setdefault("local_only", not app_kwargs["api_key"])
     return httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=create_app(flux, **app_kwargs)), base_url="http://f"
+        transport=httpx.ASGITransport(app=create_app(flux, **app_kwargs)), base_url="http://localhost"
     )
 
 
@@ -107,8 +108,9 @@ async def test_allowed_hosts_env_extends_the_list(keys, fake, monkeypatch: pytes
     assert r.status_code == 200
 
 
-async def test_host_check_is_off_when_not_local_only(keys, fake) -> None:
-    async with _client(fake) as c:  # library use / tests / reverse proxies
+async def test_host_check_is_off_when_not_local_only(keys, fake, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FLUX_OS_ALLOW_UNAUTHENTICATED", "1")
+    async with _client(fake, local_only=False) as c:  # the operator opted out of authentication
         r = await c.post("/v1/chat/completions", json=CHAT, headers={"host": "anything.example"})
     assert r.status_code == 200
 
@@ -255,3 +257,27 @@ def test_only_models_matches_provider_prefixed_and_mixed_case_names(
     else:
         with pytest.raises(RoutingError):
             router.route([{"role": "user", "content": "hi"}], model=name)
+
+
+# ── create_app() must not silently serve without any protection ─────────────────────────────────
+def test_create_app_refuses_to_run_unprotected(flux) -> None:
+    for kwargs in ({}, {"api_key": ""}):
+        with pytest.raises(RuntimeError) as err:
+            create_app(flux, **kwargs)
+        for option in ("FLUX_OS_API_KEY", "local_only=True", "FLUX_OS_ALLOW_UNAUTHENTICATED"):
+            assert option in str(err.value)
+
+
+@pytest.mark.parametrize("kwargs", [{"api_key": "secret"}, {"local_only": True}])
+def test_create_app_with_a_key_or_local_only(flux, kwargs: dict) -> None:
+    assert create_app(flux, **kwargs)
+
+
+def test_create_app_key_from_the_environment(flux, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FLUX_OS_API_KEY", "secret")
+    assert create_app(flux)
+
+
+def test_create_app_unauthenticated_override(flux, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FLUX_OS_ALLOW_UNAUTHENTICATED", "1")
+    assert create_app(flux)
