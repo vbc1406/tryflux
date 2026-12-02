@@ -36,7 +36,8 @@ def _resp(model: str, content: str, finish: str) -> httpx.Response:
 def _client(handler) -> httpx.AsyncClient:
     flux = FluxOS(catalog=Catalog.load(), transport=httpx.MockTransport(handler))
     return httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=create_app(flux, api_key="")), base_url="http://f"
+        transport=httpx.ASGITransport(app=create_app(flux, api_key="", local_only=True)),
+        base_url="http://localhost",
     )
 
 

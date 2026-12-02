@@ -45,11 +45,11 @@ PROMPT = [{"role": "user", "content": "What's the weather in Paris? Use the get_
 @pytest.fixture
 async def oai(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("OPENAI_API_KEY", LIVE_KEY)
-    app = create_app(FluxOS(catalog=Catalog.load()), api_key="")
+    app = create_app(FluxOS(catalog=Catalog.load()), api_key="", local_only=True)
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://flux", timeout=120
+        transport=httpx.ASGITransport(app=app), base_url="http://localhost", timeout=120
     ) as http:
-        yield AsyncOpenAI(base_url="http://flux/v1", api_key="unused", http_client=http)
+        yield AsyncOpenAI(base_url="http://localhost/v1", api_key="unused", http_client=http)
 
 
 async def test_function_call(oai: AsyncOpenAI, model: str) -> None:

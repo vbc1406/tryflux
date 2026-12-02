@@ -13,7 +13,7 @@ TOOLS = [{"type": "function", "function": {"name": "get_weather", "parameters": 
 
 @pytest.fixture
 def http(app) -> httpx.AsyncClient:
-    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://flux")
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://localhost")
 
 
 def _turn2(first_msg: dict, call_id: str) -> dict:
@@ -95,15 +95,17 @@ async def test_restart_loses_continuity_but_works(keys, fake, capsys) -> None:
     """A fresh process (restart) routes the tool result fresh and logs it; it does not error."""
     fake.tool_call = True
     mk = lambda: create_app(  # noqa: E731
-        FluxOS(catalog=Catalog.load(), transport=httpx.MockTransport(fake.handler)), api_key=""
+        FluxOS(catalog=Catalog.load(), transport=httpx.MockTransport(fake.handler)),
+        api_key="",
+        local_only=True,
     )
-    a = httpx.AsyncClient(transport=httpx.ASGITransport(app=mk()), base_url="http://flux")
+    a = httpx.AsyncClient(transport=httpx.ASGITransport(app=mk()), base_url="http://localhost")
     first = await a.post(
         "/v1/chat/completions",
         json={"model": "auto", "tools": TOOLS, "messages": [{"role": "user", "content": "weather?"}]},
     )
     msg = first.json()["choices"][0]["message"]
-    b = httpx.AsyncClient(transport=httpx.ASGITransport(app=mk()), base_url="http://flux")
+    b = httpx.AsyncClient(transport=httpx.ASGITransport(app=mk()), base_url="http://localhost")
     r = await b.post("/v1/chat/completions", json=_turn2(msg, msg["tool_calls"][0]["id"]))
     assert r.status_code == 200
     assert "tool_call_id" in capsys.readouterr().err

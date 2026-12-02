@@ -195,7 +195,8 @@ for the whole server with `FLUX_OS_DEFAULT_MODE`.
 ![Recent requests with their fallback chain, and errors marked recovered or failed](docs/images/dashboard-requests.jpg)
 
 The page itself holds no data; it reads `/v1/flux/status` and `/v1/flux/usage`, which need `FLUX_OS_API_KEY`
-when one is set (the page asks for it and keeps it for the tab only). Costs use catalog list prices and are an
+when one is set, or `FLUX_OS_ADMIN_KEY` instead if that is set (the page asks for it and keeps it for the tab
+only). With a separate admin key, the route preview is unavailable because it uses the model API. Costs use catalog list prices and are an
 estimate, not an invoice. Spend history is in memory until you set `FLUX_OS_USAGE_FILE=~/.flux-os/usage.jsonl`;
 `FLUX_OS_MONTHLY_BUDGET` sets the default budget (it can also be set in the page). The budget is shown, not
 enforced.
@@ -241,6 +242,7 @@ Everything works with nothing but provider keys. For more control:
 | `OLLAMA_BASE_URL` | `http://localhost:11434/v1` | Ollama upstream for pinned `ollama/...` models. |
 | `FLUX_OS_ANTHROPIC_BASE_URL` | `https://api.anthropic.com` | Anthropic upstream. |
 | `FLUX_OS_API_KEY` | none | Clients must send it as `Authorization: Bearer ...` or `x-api-key`. **Set it whenever the server is reachable by others.** |
+| `FLUX_OS_ADMIN_KEY` | none | Separate key for `/v1/flux/*` (dashboard data and the pause switch). When set, only it opens those routes (`FLUX_OS_API_KEY` no longer does), and it does not open the model endpoints unless the two are equal. |
 | `FLUX_OS_ALLOWED_HOSTS` | none | Extra `Host` / `Origin` names accepted when flux-os runs on loopback **without** `FLUX_OS_API_KEY` (for example a local reverse proxy name). Loopback names are always accepted. |
 | `FLUX_OS_HOST` / `FLUX_OS_PORT` | `127.0.0.1` / `8000` | Bind address (`PORT` is honoured too) |
 | `FLUX_OS_DEFAULT_MODE` | `auto` | `auto`, `cheap` or `fast` |
@@ -257,7 +259,7 @@ Everything works with nothing but provider keys. For more control:
 | `FLUX_OS_ONLY_MODELS` / `FLUX_OS_DISABLE` | | Comma-separated model ids or `provider:<name>` |
 | `FLUX_OS_TIMEOUT` | `120` | Upstream timeout in seconds |
 | `FLUX_OS_MAX_BODY_BYTES` | `10485760` (10 MiB) | Max request body size; larger requests get a 413 |
-| `FLUX_OS_ALLOW_UNAUTHENTICATED` | off | Let `flux-os serve` start on a non-loopback host without `FLUX_OS_API_KEY` |
+| `FLUX_OS_ALLOW_UNAUTHENTICATED` | off | Let `flux-os serve` start on a non-loopback host, or `create_app()` build an app, without `FLUX_OS_API_KEY` |
 | `FLUX_OS_DEBUG_ERRORS` | off | Return full upstream error detail in HTTP responses instead of a generic message |
 
 ### Claude Code
@@ -290,6 +292,9 @@ off with `FLUX_OS_DISABLE=mistral-large-3` (or a whole provider with `FLUX_OS_DI
 - **Set `FLUX_OS_API_KEY`** and require it on every request. `flux-os serve` refuses to start on a
   non-loopback host without it (override with `FLUX_OS_ALLOW_UNAUTHENTICATED=1` if you understand
   the risk).
+- **Calling `create_app()` yourself** (your own uvicorn or ASGI deployment) follows the same rule: with
+  no API key it raises `RuntimeError`. Set `FLUX_OS_API_KEY` (or pass `api_key=`), pass
+  `local_only=True` if the app is reachable on loopback only, or set `FLUX_OS_ALLOW_UNAUTHENTICATED=1`.
 - **Bind to localhost** (`FLUX_OS_HOST=127.0.0.1`, the default) unless you have a reason not to.
   Without a key on localhost, flux-os still refuses requests whose `Host` or `Origin` is not a loopback
   name, so a web page you visit cannot spend your credits through your browser (CSRF / DNS rebinding).
@@ -307,13 +312,24 @@ off with `FLUX_OS_DISABLE=mistral-large-3` (or a whole provider with `FLUX_OS_DI
 - flux-os has **no rate limiting, budgets or spend caps**. Set spend limits at each provider
   (OpenAI, Anthropic, Google, ...) rather than relying on flux-os to stop runaway usage.
 
+### Production checklist
+
+- Generate `FLUX_OS_API_KEY` with `openssl rand -hex 32`.
+- Set only the provider keys you use.
+- Keep `FLUX_OS_DEBUG_ERRORS` off.
+- Never set `FLUX_OS_ALLOW_UNAUTHENTICATED` on a host others can reach.
+- Use your platform's secret manager, and never bake keys into images.
+- Set spend limits at each provider.
+- This is a single-operator gateway. It is not built for multi-tenant public hosting yet.
+
 To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## Data handling
 
 - Prompts and responses go directly to the providers you configure, under those providers' own
   terms — flux-os does not add its own processing or retention.
-- flux-os writes nothing to disk and has no telemetry.
+- flux-os has no telemetry, and writes nothing to disk unless you set `FLUX_OS_USAGE_FILE` (a JSONL
+  usage ledger).
 - Recent Responses API turns (for `previous_response_id`) are held in memory only, bounded by
   count and total size, and are lost on restart.
 - The operator running flux-os is responsible for the provider terms and privacy law that apply to

@@ -31,6 +31,7 @@ from starlette.requests import ClientDisconnect
 from ._version import __version__
 from .classifier import classify
 from .client import FluxOS, RouteInfo, UpstreamError, attempts_header, sanitize_reason
+from .env import env_bool
 from .providers import EMPTY_REPLY_MESSAGE, ProviderError
 from .router import MODES, RoutingError, parse_directive
 from .translate import (
@@ -44,6 +45,18 @@ from .translate import (
 from .validate import validate_anthropic_body, validate_chat_request, validate_responses_body
 
 DIRECTIVES = ("auto", "flux-cheap", "flux-fast")
+
+# The dashboard loads only its own files, runs no inline script or style, and can't be framed.
+DASHBOARD_HEADERS = {
+    "cache-control": "no-store",
+    "content-security-policy": (
+        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+        "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+    ),
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "no-referrer",
+}
 
 
 def _header_safe(value: str) -> str:
@@ -176,11 +189,20 @@ def create_app(
 ) -> FastAPI:
     """``local_only``: the server is reachable only on loopback and has no API key (the zero-config
     ``flux-os serve``). Web pages the user visits can still reach it, so requests are refused unless
-    their Host and Origin are loopback names (or listed in FLUX_OS_ALLOWED_HOSTS)."""
-    flux = flux or FluxOS()
+    their Host and Origin are loopback names (or listed in FLUX_OS_ALLOWED_HOSTS).
+
+    Without an API key and without ``local_only`` the app would have no protection at all, so that
+    raises RuntimeError unless FLUX_OS_ALLOW_UNAUTHENTICATED is set."""
     api_key = api_key if api_key is not None else os.environ.get("FLUX_OS_API_KEY") or None
+    if not api_key and not local_only and not env_bool("FLUX_OS_ALLOW_UNAUTHENTICATED"):
+        raise RuntimeError(
+            "flux-os: refusing to create an unauthenticated app. Set FLUX_OS_API_KEY (or pass api_key=), "
+            "pass local_only=True (loopback only), or set FLUX_OS_ALLOW_UNAUTHENTICATED=1."
+        )
+    flux = flux or FluxOS()
+    admin_key = os.environ.get("FLUX_OS_ADMIN_KEY") or None  # when set, the only key for /v1/flux/*
     max_body_bytes = int(os.environ.get("FLUX_OS_MAX_BODY_BYTES", "10485760"))
-    debug_errors = os.environ.get("FLUX_OS_DEBUG_ERRORS", "").strip().lower() in ("1", "true", "yes", "on")
+    debug_errors = env_bool("FLUX_OS_DEBUG_ERRORS")
     history = _History()
 
     @asynccontextmanager
@@ -251,12 +273,17 @@ def create_app(
         # scope["path"] is what the router matches; request.url is rebuilt from the client's Host header
         # on older Starlette versions, so it must not decide who needs a key.
         path = request.scope["path"]
-        if api_key and path.startswith("/v1/"):
+        required = None
+        if admin_key and path.startswith("/v1/flux/"):
+            required = admin_key
+        elif path.startswith("/v1/"):
+            required = api_key
+        if required:
             header = request.headers.get("authorization", "")
             token = (
                 header[7:] if header.lower().startswith("bearer ") else request.headers.get("x-api-key", "")
             )
-            if not secrets.compare_digest(token.encode(), api_key.encode()):
+            if not secrets.compare_digest(token.encode(), required.encode()):
                 if path.startswith("/v1/messages"):
                     return _anthropic_error(401, "invalid flux-os API key")
                 return _openai_error(401, "invalid flux-os API key", "authentication_error")
@@ -321,7 +348,7 @@ def create_app(
 
     # ── local dashboard ─────────────────────────────────────────────────────
     # The page and its assets carry no data; everything it shows comes from /v1/flux/*, which sits
-    # behind the same API key (or loopback guard) as the rest of the API.
+    # behind the same API key (or loopback guard) as the rest of the API, or FLUX_OS_ADMIN_KEY if set.
     _assets = {
         "app.js": "text/javascript; charset=utf-8",
         "app.css": "text/css; charset=utf-8",
@@ -330,16 +357,16 @@ def create_app(
     def _asset(name: str) -> str:
         return resources.files("flux_os").joinpath("dashboard", name).read_text(encoding="utf-8")
 
-    @app.get("/dashboard", include_in_schema=False)
-    @app.get("/dashboard/", include_in_schema=False)
+    @app.api_route("/dashboard", methods=["GET", "HEAD"], include_in_schema=False)
+    @app.api_route("/dashboard/", methods=["GET", "HEAD"], include_in_schema=False)
     async def dashboard() -> Response:
-        return HTMLResponse(_asset("index.html"), headers={"cache-control": "no-store"})
+        return HTMLResponse(_asset("index.html"), headers=DASHBOARD_HEADERS)
 
-    @app.get("/dashboard/{name}", include_in_schema=False)
+    @app.api_route("/dashboard/{name}", methods=["GET", "HEAD"], include_in_schema=False)
     async def dashboard_asset(name: str) -> Response:
         if name not in _assets:
-            return _openai_error(404, "not found")
-        return Response(_asset(name), media_type=_assets[name], headers={"cache-control": "no-store"})
+            return _openai_error(404, "not found", headers=DASHBOARD_HEADERS)
+        return Response(_asset(name), media_type=_assets[name], headers=DASHBOARD_HEADERS)
 
     @app.get("/v1/flux/status")
     async def flux_status() -> dict[str, Any]:

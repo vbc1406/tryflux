@@ -20,8 +20,16 @@ acknowledgment. Coordinated disclosure timing is worked out with the reporter ca
 
 ## Scope
 
-flux-os is a routing proxy with no dashboard, database, or telemetry, and no built-in rate
-limiting or spend caps — see the Security and Scope sections of the [README](README.md) for what
-it deliberately does not do. Reports about the absence of those features are not vulnerabilities;
-reports that flux-os could be tricked into something it doesn't document (e.g. request forgery,
-authentication bypass, leaking one caller's data to another) are in scope.
+flux-os is a routing proxy with a local dashboard. It has no database or telemetry. See the Security and
+Scope sections of the [README](README.md) for what it deliberately does not do.
+
+In scope:
+
+- Anything that tricks flux-os into doing something it doesn't document, for example request forgery,
+  authentication bypass, or leaking one caller's data to another.
+- The dashboard (`/dashboard`) and its API (`GET /v1/flux/status`, `GET /v1/flux/usage`,
+  `POST /v1/flux/providers/{name}`), including authentication bypass, CSRF or DNS rebinding against the
+  local guard, clickjacking, and cross-site scripting in the dashboard.
+
+Not vulnerabilities: the absence of rate limiting, multi-tenant isolation or enforced spend caps. These
+are known non-features. The dashboard's monthly budget is display only and stops nothing.

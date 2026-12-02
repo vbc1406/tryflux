@@ -17,8 +17,9 @@ CHAT = {"model": "auto", "messages": [{"role": "user", "content": "hi"}], "max_t
 def _client(fake, **app_kwargs) -> httpx.AsyncClient:
     flux = FluxOS(catalog=Catalog.load(), transport=httpx.MockTransport(fake.handler))
     app_kwargs.setdefault("api_key", "")
+    app_kwargs.setdefault("local_only", not app_kwargs["api_key"])
     return httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=create_app(flux, **app_kwargs)), base_url="http://f"
+        transport=httpx.ASGITransport(app=create_app(flux, **app_kwargs)), base_url="http://localhost"
     )
 
 
@@ -90,6 +91,10 @@ async def test_non_ascii_passthrough_model_keeps_headers_valid(keys, fake) -> No
         ({"host": "rebind.evil.example:8000"}, 403),  # DNS rebinding
         ({"host": "localhost:8000", "origin": "http://evil.example"}, 403),  # cross-site POST
         ({"host": "localhost:8000", "origin": "null"}, 403),  # sandboxed iframe / data: URL
+        ({"host": "evil.com"}, 403),
+        ({"host": "localhost:8000", "origin": "http://evil.com"}, 403),
+        ({"host": "127.0.0.1.evil.com"}, 403),  # loopback name as a subdomain
+        ({"host": "127.0.0.1.nip.io:8000"}, 403),  # DNS rebinding through a wildcard DNS service
     ],
 )
 async def test_local_only_server_checks_host_and_origin(keys, fake, headers: dict, status: int) -> None:
@@ -107,8 +112,9 @@ async def test_allowed_hosts_env_extends_the_list(keys, fake, monkeypatch: pytes
     assert r.status_code == 200
 
 
-async def test_host_check_is_off_when_not_local_only(keys, fake) -> None:
-    async with _client(fake) as c:  # library use / tests / reverse proxies
+async def test_host_check_is_off_when_not_local_only(keys, fake, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FLUX_OS_ALLOW_UNAUTHENTICATED", "1")
+    async with _client(fake, local_only=False) as c:  # the operator opted out of authentication
         r = await c.post("/v1/chat/completions", json=CHAT, headers={"host": "anything.example"})
     assert r.status_code == 200
 
@@ -255,3 +261,99 @@ def test_only_models_matches_provider_prefixed_and_mixed_case_names(
     else:
         with pytest.raises(RoutingError):
             router.route([{"role": "user", "content": "hi"}], model=name)
+
+
+# ── create_app() must not silently serve without any protection ─────────────────────────────────
+def test_create_app_refuses_to_run_unprotected(flux) -> None:
+    for kwargs in ({}, {"api_key": ""}):
+        with pytest.raises(RuntimeError) as err:
+            create_app(flux, **kwargs)
+        for option in ("FLUX_OS_API_KEY", "local_only=True", "FLUX_OS_ALLOW_UNAUTHENTICATED"):
+            assert option in str(err.value)
+
+
+@pytest.mark.parametrize("kwargs", [{"api_key": "secret"}, {"local_only": True}])
+def test_create_app_with_a_key_or_local_only(flux, kwargs: dict) -> None:
+    assert create_app(flux, **kwargs)
+
+
+def test_create_app_key_from_the_environment(flux, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FLUX_OS_API_KEY", "secret")
+    assert create_app(flux)
+
+
+def test_create_app_unauthenticated_override(flux, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FLUX_OS_ALLOW_UNAUTHENTICATED", "1")
+    assert create_app(flux)
+
+
+# ── FLUX_OS_ADMIN_KEY separates the dashboard API from the model API ────────────────────────────
+ADMIN_ROUTES = [
+    ("GET", "/v1/flux/status", None),
+    ("GET", "/v1/flux/usage", None),
+    ("POST", "/v1/flux/providers/openai", {"paused": False}),
+]
+
+
+def _bearer(key: str) -> dict:
+    return {"authorization": f"Bearer {key}"}
+
+
+@pytest.mark.parametrize(("method", "path", "body"), ADMIN_ROUTES)
+async def test_admin_key_is_the_only_key_for_flux_routes(
+    keys, fake, monkeypatch: pytest.MonkeyPatch, method: str, path: str, body: dict | None
+) -> None:
+    monkeypatch.setenv("FLUX_OS_ADMIN_KEY", "admin")
+    async with _client(fake, api_key="secret") as c:
+        assert (await c.request(method, path, json=body)).status_code == 401
+        assert (await c.request(method, path, json=body, headers=_bearer("secret"))).status_code == 401
+        assert (await c.request(method, path, json=body, headers=_bearer("admin"))).status_code == 200
+        assert (await c.request(method, path, json=body, headers={"x-api-key": "admin"})).status_code == 200
+
+
+@pytest.mark.parametrize("path", ["/v1/chat/completions", "/v1/messages", "/v1/responses", "/v1/route"])
+async def test_admin_key_does_not_open_the_model_api(
+    keys, fake, monkeypatch: pytest.MonkeyPatch, path: str
+) -> None:
+    monkeypatch.setenv("FLUX_OS_ADMIN_KEY", "admin")
+    async with _client(fake, api_key="secret") as c:
+        r = await c.post(path, json=CHAT, headers=_bearer("admin"))
+    assert r.status_code == 401
+    assert not fake.calls
+
+
+async def test_admin_prefix_needs_the_trailing_slash(keys, fake, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FLUX_OS_ADMIN_KEY", "admin")
+    async with _client(fake, api_key="secret") as c:
+        assert (await c.get("/v1/flux-other", headers=_bearer("admin"))).status_code == 401
+        assert (await c.get("/v1/flux-other", headers=_bearer("secret"))).status_code == 404
+
+
+async def test_admin_key_also_applies_to_a_local_only_server(
+    keys, fake, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FLUX_OS_ADMIN_KEY", "admin")
+    async with _client(fake, local_only=True) as c:
+        assert (await c.get("/v1/flux/status")).status_code == 401
+        assert (await c.get("/v1/flux/status", headers=_bearer("admin"))).status_code == 200
+        assert (await c.get("/v1/models")).status_code == 200
+
+
+async def test_without_an_admin_key_the_api_key_opens_flux_routes(keys, fake) -> None:
+    async with _client(fake, api_key="secret") as c:
+        for method, path, body in ADMIN_ROUTES:
+            assert (await c.request(method, path, json=body)).status_code == 401
+            assert (await c.request(method, path, json=body, headers=_bearer("secret"))).status_code == 200
+
+
+def test_an_admin_key_alone_does_not_satisfy_create_app(flux, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FLUX_OS_ADMIN_KEY", "admin")
+    with pytest.raises(RuntimeError):
+        create_app(flux)
+
+
+@pytest.mark.parametrize("headers", [{"host": "127.0.0.1.evil.com"}, {"origin": "http://evil.com"}])
+async def test_local_guard_covers_the_dashboard_api(keys, fake, headers: dict) -> None:
+    async with _client(fake, local_only=True) as c:
+        for method, path, body in ADMIN_ROUTES:
+            assert (await c.request(method, path, json=body, headers=headers)).status_code == 403

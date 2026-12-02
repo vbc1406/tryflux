@@ -17,7 +17,7 @@ def _body(model: str) -> dict:
 
 @pytest.fixture
 def http(app) -> httpx.AsyncClient:
-    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://flux")
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://localhost")
 
 
 async def test_pinned_small_context_model_fails_loudly(http, fake) -> None:
@@ -59,7 +59,11 @@ async def test_auto_picks_large_context_and_forwards_byte_identical(http, fake) 
 
 async def test_opt_out_env_flag_forwards(keys, fake, monkeypatch) -> None:
     monkeypatch.setenv("FLUX_OS_ALLOW_OVERSIZE", "1")
-    app = create_app(FluxOS(catalog=Catalog.load(), transport=httpx.MockTransport(fake.handler)), api_key="")
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://flux") as c:
+    app = create_app(
+        FluxOS(catalog=Catalog.load(), transport=httpx.MockTransport(fake.handler)),
+        api_key="",
+        local_only=True,
+    )
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://localhost") as c:
         r = await c.post("/v1/chat/completions", json=_body("gpt-4o-mini"))
     assert r.status_code == 200 and fake.calls[-1]["body"]["messages"] == _body("x")["messages"]

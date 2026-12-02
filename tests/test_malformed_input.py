@@ -86,7 +86,7 @@ FIELDS = (
 
 @pytest.fixture
 def http(app) -> httpx.AsyncClient:
-    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://flux")
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://localhost")
 
 
 @pytest.mark.parametrize("path", ENDPOINTS)

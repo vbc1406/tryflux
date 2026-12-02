@@ -34,6 +34,9 @@ def clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "FLUX_OS_ROUTE_ALL",
         "FLUX_OS_REROUTE_PINNED",
         "FLUX_OS_API_KEY",
+        "FLUX_OS_ADMIN_KEY",
+        "FLUX_OS_ALLOW_UNAUTHENTICATED",
+        "FLUX_OS_ALLOWED_HOSTS",
         "FLUX_OS_QUALITY_OFFSET",
         "FLUX_OS_MAX_ATTEMPTS",
     ):
@@ -282,7 +285,7 @@ def flux(keys: None, fake: FakeUpstream) -> FluxOS:
 
 @pytest.fixture
 def app(flux: FluxOS):
-    return create_app(flux, api_key="")
+    return create_app(flux, api_key="", local_only=True)
 
 
 @pytest.fixture

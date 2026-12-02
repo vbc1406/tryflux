@@ -1,0 +1,17 @@
+# Default gitleaks rules, plus exact placeholder values. An entry applies only to that value in that place.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fake keys used by tests to check that keys are masked"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''^tests/''']
+regexes = ['''^sk-test-SECRET123$''', '''^sk-SECRET-VALUE-123$''']
+
+[[allowlists]]
+description = "Placeholder key the CI Docker smoke test starts the container with"
+condition = "AND"
+regexTarget = "match"
+paths = ['''^\.github/workflows/ci\.yml$''']
+regexes = ['''Bearer dummy-ci-key''']
