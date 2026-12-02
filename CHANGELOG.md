@@ -6,6 +6,7 @@
 - **Behavior change:** `create_app()` raises `RuntimeError` when there is no API key, `local_only` is false and `FLUX_OS_ALLOW_UNAUTHENTICATED` is not set. It used to serve with no authentication.
 - Optional `FLUX_OS_ADMIN_KEY`: when set it is the only key for `/v1/flux/*`, and it does not open the model endpoints.
 - README: production checklist.
+- The Docker image installs runtime dependencies from a hash-checked `requirements.lock`.
 - `SECURITY.md` scope now covers the dashboard and its `/v1/flux/*` API.
 
 ### Changed

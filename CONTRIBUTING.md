@@ -13,6 +13,8 @@ ruff check . && ruff format --check .
 
 Please keep `pytest` and `ruff` green before opening a pull request.
 
+The Docker image installs from `requirements.lock`; after changing runtime dependencies, regenerate it with `uv pip compile --universal --generate-hashes pyproject.toml -o requirements.lock` (add `--upgrade` to move to newer versions).
+
 ## Developer Certificate of Origin (DCO)
 
 All contributions must be signed off under the [Developer Certificate of Origin](https://developercertificate.org/).
