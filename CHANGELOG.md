@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Docs: production checklist now covers the admin key, firewalling and proxy rate limiting, plus an nginx example.
+
 ## 0.4.0 (2026-12-03)
 
 ### License
