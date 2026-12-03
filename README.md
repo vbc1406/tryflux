@@ -321,9 +321,46 @@ off with `FLUX_OS_DISABLE=mistral-large-3` (or a whole provider with `FLUX_OS_DI
 - Set only the provider keys you use.
 - Keep `FLUX_OS_DEBUG_ERRORS` off.
 - Never set `FLUX_OS_ALLOW_UNAUTHENTICATED` on a host others can reach.
+- Set `FLUX_OS_ADMIN_KEY` to a different random key (`openssl rand -hex 32`) so the dashboard API at `/v1/flux/` has its own credential, separate from the key your apps use.
+- Firewall the port so only the machines that need flux-os can reach it. Don't expose it to the whole internet.
+- Add rate limiting at your reverse proxy (nginx `limit_req`, Caddy's rate_limit plugin, or your cloud load balancer). flux-os has no rate limiting of its own.
 - Use your platform's secret manager, and never bake keys into images.
 - Set spend limits at each provider.
 - This is a single-operator gateway. It is not built for multi-tenant public hosting yet.
+
+### Example: nginx in front of flux-os
+
+This goes in the `http` context, for example `/etc/nginx/conf.d/flux-os.conf`. It assumes nginx and
+flux-os run on the same machine. Set `FLUX_OS_API_KEY`: without a key, flux-os on localhost refuses
+requests whose `Host` is not a loopback name, so every proxied request gets a 403.
+
+```nginx
+limit_req_zone $binary_remote_addr zone=flux:10m rate=10r/s;
+
+server {
+    listen 443 ssl;
+    server_name flux.example.com;
+
+    ssl_certificate     /etc/ssl/certs/flux.example.com.pem;
+    ssl_certificate_key /etc/ssl/private/flux.example.com.key;
+
+    client_max_body_size 10m;  # flux-os's default body limit
+
+    location / {
+        limit_req zone=flux burst=20 nodelay;
+        limit_req_status 429;
+
+        proxy_pass http://127.0.0.1:8000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        proxy_buffering off;       # so streaming responses arrive as they are produced
+        proxy_read_timeout 300s;
+    }
+}
+```
 
 To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
