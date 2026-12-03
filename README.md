@@ -9,7 +9,7 @@ as a proxy or a Python library, with a local spend and health dashboard. No data
 
 [![CI](https://github.com/vbc1406/tryflux/actions/workflows/ci.yml/badge.svg)](https://github.com/vbc1406/tryflux/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue)
-![License](https://img.shields.io/badge/license-MIT-green)
+![License](https://img.shields.io/badge/license-FSL--1.1--MIT-blue)
 
 </div>
 
@@ -203,9 +203,12 @@ enforced.
 
 ## Flux for teams
 
-flux-os is free and MIT-licensed, and it stays that way. **Flux** is the commercial version for teams that
-run agents in production, especially for their own customers. flux-os shows what you spend; Flux enforces
-limits:
+flux-os is free to use, self-host and modify under the Functional Source License (FSL-1.1-MIT). The one
+thing you can't do is offer it as a competing commercial product or service. Each release becomes MIT two
+years after it ships.
+
+**Flux** is the commercial version for teams that run agents in production, especially for their own
+customers. flux-os shows what you spend; Flux enforces limits:
 
 - **Hard budgets per agent run.** Cap a whole agent run by cost and number of steps. As the run nears its
   cap, Flux switches to cheaper routing, warns, and then stops the run before it overspends.
@@ -381,4 +384,7 @@ provider's current, official pricing before you rely on them.
 
 ## License
 
-MIT
+[FSL-1.1-MIT](LICENSE) ([Functional Source License](https://fsl.software), MIT Future License). flux-os is
+free to use, self-host and modify. The one thing you can't do is offer it as a competing commercial product
+or service. Each release becomes MIT two years after it ships. Versions 0.3.0 and earlier remain available
+under MIT. [LICENSE](LICENSE) has the exact terms.

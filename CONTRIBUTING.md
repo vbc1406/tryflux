@@ -19,7 +19,7 @@ The Docker image installs from `requirements.lock`; after changing runtime depen
 
 All contributions must be signed off under the [Developer Certificate of Origin](https://developercertificate.org/).
 By signing off, you certify that you wrote the contribution yourself, or otherwise have the right
-to submit it under the project's license (MIT).
+to submit it under the project's license (FSL-1.1-MIT).
 
 Sign off every commit with `git commit -s`, which appends a line like:
 
