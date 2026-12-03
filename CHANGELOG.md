@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (2026-12-03)
+
+### License
+- Relicensed from MIT to FSL-1.1-MIT. Versions 0.3.0 and earlier remain available under MIT. Each FSL release converts to MIT two years after its release date.
 
 ### Security
 - **Behavior change:** `create_app()` raises `RuntimeError` when there is no API key, `local_only` is false and `FLUX_OS_ALLOW_UNAUTHENTICATED` is not set. It used to serve with no authentication.
