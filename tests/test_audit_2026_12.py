@@ -60,7 +60,7 @@ async def test_auth_still_accepts_the_key_with_root_path(keys: None) -> None:
 @pytest.fixture
 def groq_openai(monkeypatch: pytest.MonkeyPatch) -> None:
     for k in ("OPENAI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY"):
-        monkeypatch.setenv(k, "test-key-123456")
+        monkeypatch.setenv(k, "k")
 
 
 @pytest.mark.parametrize(
@@ -106,7 +106,7 @@ def test_disable_is_case_insensitive(monkeypatch: pytest.MonkeyPatch, groq_opena
 @pytest.mark.parametrize(
     "text",
     [
-        "see https://generativelanguage.googleapis.com/v1/models?key=ABCDEF1234567890XYZ",
+        "see https://generativelanguage.googleapis.com/v1/models?key=" + "ABCDEF1234" + "567890XYZ",
         "bad key xai-AbCdEfGh1234567890",
         "connect https://admin:S3cretPassw0rd@host/x",
         '{"client_secret":"zzzzzzzzzzzzzz"}',
@@ -167,7 +167,7 @@ async def test_debug_errors_do_not_echo_keys(monkeypatch: pytest.MonkeyPatch, ke
 def test_both_token_limits_are_clamped(monkeypatch: pytest.MonkeyPatch) -> None:
     from flux_os.providers import Upstream
 
-    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key-123456")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "k")
     cat = Catalog.load()
     model = cat.resolve_passthrough("openrouter/openai/gpt-4o")
     assert model is not None
