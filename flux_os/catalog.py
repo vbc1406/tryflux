@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import sys
 from dataclasses import dataclass, field
 from importlib import resources
 from typing import Any
@@ -145,6 +146,10 @@ def builtin_models() -> list[Model]:
     return [Model.from_dict(m) for m in json.loads(text)["models"]]
 
 
+# keys passed in code (FluxOS(api_keys=...)), kept so error text can be scrubbed of them
+EXPLICIT_SECRETS: set[str] = set()
+
+
 @dataclass
 class Catalog:
     providers: dict[str, Provider]
@@ -157,9 +162,13 @@ class Catalog:
         if in_catalog:
             return None if model.enabled else "it is switched off by FLUX_OS_DISABLE or FLUX_OS_ONLY_MODELS"
         provider = f"provider:{model.provider}"
-        # a pass-through name can arrive as "openai/gpt-4o" or "GPT-4o": compare every spelling of the same
-        # upstream model, case-insensitively, so a bare FLUX_OS_DISABLE=gpt-4o entry still covers it
-        names = {model.id.lower(), model.upstream_id.lower(), provider}
+        # a pass-through name can arrive as "openai/gpt-4o", "groq/openai/gpt-oss-20b" or "GPT-4o": compare every
+        # spelling of the same upstream model, case-insensitively, so a bare FLUX_OS_DISABLE=gpt-4o entry still
+        # covers it. That includes the upstream id's last path segment, and the id of any catalog model that
+        # is served under the same upstream id (on any provider).
+        upstream = model.upstream_id.strip().lower()
+        names = {model.id.lower(), upstream, upstream.rsplit("/", 1)[-1], provider}
+        names |= {m.id.lower() for m in self.models if m.upstream_id.lower() in names}
         disabled = {d.lower() for d in self.disabled}
         allow = {a.lower() for a in self.allow}
         if names & disabled:
@@ -175,18 +184,35 @@ class Catalog:
         models = builtin_models()
 
         disabled = {s.strip() for s in os.environ.get("FLUX_OS_DISABLE", "").split(",") if s.strip()}
-        for m in models:
-            if m.id in disabled or f"provider:{m.provider}" in disabled:
-                m.enabled = False
         allow = {s.strip() for s in os.environ.get("FLUX_OS_ONLY_MODELS", "").split(",") if s.strip()}
-        if allow:
-            for m in models:
-                if m.id not in allow and f"provider:{m.provider}" not in allow:
-                    m.enabled = False
+
+        def _spellings(m: Model) -> set[str]:
+            return {m.id.lower(), m.upstream_id.lower(), f"provider:{m.provider}"}
+
+        # entries are matched case-insensitively, by catalog id or upstream id; warn about any that match
+        # nothing so a typo doesn't silently leave a model enabled
+        known = set().union(*(_spellings(m) for m in models)) | {f"provider:{n}" for n in providers}
+        for var, entries in (("FLUX_OS_DISABLE", disabled), ("FLUX_OS_ONLY_MODELS", allow)):
+            for entry in sorted(entries):
+                if entry.lower() not in known:
+                    print(
+                        f"flux-os: {var} entry '{entry}' matches no catalog model or provider "
+                        "(it still applies to pass-through names of that spelling)",
+                        file=sys.stderr,
+                    )
+        lowered_disabled = {d.lower() for d in disabled}
+        lowered_allow = {a.lower() for a in allow}
+        for m in models:
+            if _spellings(m) & lowered_disabled:
+                m.enabled = False
+            if lowered_allow and not _spellings(m) & lowered_allow:
+                m.enabled = False
 
         for name, key in (api_keys or {}).items():
             if name in providers:
                 providers[name].api_key = key
+                if key and len(key) >= 8:
+                    EXPLICIT_SECRETS.add(key)  # so sanitize_reason masks it even though it isn't in the env
 
         return cls(providers=providers, models=models, disabled=frozenset(disabled), allow=frozenset(allow))
 
@@ -213,7 +239,9 @@ class Catalog:
         if "/" in model:
             prov, _, rest = model.partition("/")
             if prov in self.providers and rest:
-                return Model(id=model, provider=prov, provider_model_id=rest, name=model)
+                rest = rest.strip()
+                if rest:
+                    return Model(id=f"{prov}/{rest}", provider=prov, provider_model_id=rest, name=model)
         lowered = model.lower()
         guesses = (
             (("gpt-", "o1", "o3", "o4", "chatgpt-"), "openai"),

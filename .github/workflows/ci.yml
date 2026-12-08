@@ -33,6 +33,7 @@ jobs:
           python-version: "3.12"
       - run: pip install -e ".[dev,frameworks]" pip-audit
       - run: pip-audit
+      - run: pip-audit -r requirements.lock --require-hashes --no-deps --disable-pip
 
   secrets:
     name: secret scan (full history)

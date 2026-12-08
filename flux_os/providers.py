@@ -246,9 +246,10 @@ class Upstream:
         if not body.get("tools"):
             body.pop("tool_choice", None)
             body.pop("parallel_tool_calls", None)
-        limit_key = "max_completion_tokens" if "max_completion_tokens" in body else "max_tokens"
-        if limit_key in body and model.max_output_tokens:
-            body[limit_key] = min(int(body[limit_key]), model.max_output_tokens)
+        if model.max_output_tokens:
+            for limit_key in ("max_completion_tokens", "max_tokens"):  # clamp whichever the client sent
+                if limit_key in body:
+                    body[limit_key] = min(int(body[limit_key]), model.max_output_tokens)
         body["model"] = model.upstream_id
         return body
 

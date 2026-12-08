@@ -263,12 +263,12 @@ async def test_count_tokens(claude: AsyncAnthropic) -> None:
 
 
 def test_history_bounded_by_bytes() -> None:
-    history = _History(size=100, max_bytes=1000)
+    history = _History(size=100, max_bytes=2500)  # cap is estimated in-memory size, not JSON bytes
     big = [{"role": "user", "content": "x" * 400}]
     history.put("a", big)
     history.put("b", big)
     history.put("c", big)
-    assert history.total_bytes <= 1000
+    assert history.total_bytes <= 2500
     assert history.get("a") is None  # evicted to stay under the byte cap
     assert history.get("c") is not None
 
