@@ -22,11 +22,13 @@ import re
 import sys
 import threading
 import time
+import unicodedata
 from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import unquote
 
-from .catalog import Catalog, Model
+from .catalog import EXPLICIT_SECRETS, Catalog, Model
 from .providers import ProviderError, Upstream
 from .router import Decision, Router, RoutingError, parse_directive
 from .usage import UsageLog
@@ -49,18 +51,37 @@ class UpstreamError(Exception):
 
 
 _SECRET = re.compile(
-    r"(?i)(bearer\s+\S+|sk-[\w-]{6,}|aiza[\w-]{10,}|aq\.[\w-]{10,}|gsk_[\w-]{6,}|org_\w{6,}"
-    r"|(?:api[_-]?key|token)\W{0,3}\S{6,})"
+    r"(?i)(bearer\s+\S+|basic\s+[a-z0-9+/=]{8,}|sk-[\w-]{6,}|xai-[\w-]{6,}|aiza[\w-]{10,}|aq\.[\w-]{10,}"
+    r"|gsk_[\w-]{6,}|org_\w{6,}|(?:api[_-]?key|token)\W{0,3}\S{6,}"
+    r"|(?:key|secret|password|passwd)[\"']?\s*[=:]\s*[\"']?\S{6,}"
+    r"|(?<=//)[^\s/@:]+:[^\s/@]+(?=@)|(?<![\w-])[a-z0-9]{32,}(?![\w-]))"
 )
+_SECRET_ENV_SUFFIXES = ("_KEY", "_TOKEN", "_SECRET")
 
 
 def _configured_secrets() -> list[str]:
-    return [v for k, v in os.environ.items() if k.endswith("_KEY") and len(v) >= 8]
+    env = [v for k, v in os.environ.items() if k.endswith(_SECRET_ENV_SUFFIXES) and len(v) >= 8]
+    return env + list(EXPLICIT_SECRETS)
+
+
+def _normalise(text: str) -> str:
+    """Undo spellings that would slip past the patterns: NFKC forms, dash look-alikes, %-escapes, hidden chars."""
+    text = unicodedata.normalize("NFKC", unquote(str(text)))
+    out = []
+    for ch in text:
+        cat = unicodedata.category(ch)
+        if cat == "Pd":
+            out.append("-")
+        elif cat in ("Cc", "Cf") and not ch.isspace():
+            continue  # control and zero-width characters (also stops terminal-escape injection into logs)
+        else:
+            out.append(ch)
+    return "".join(out)
 
 
 def sanitize_reason(text: str, limit: int = 120) -> str:
     """One short line, with anything key-shaped (or equal to a configured key) masked, safe to log."""
-    one_line = " ".join(str(text).split())
+    one_line = " ".join(_normalise(text).split())
     for secret in _configured_secrets():
         one_line = one_line.replace(secret, "***")
     return _SECRET.sub("***", one_line)[:limit]
@@ -76,7 +97,10 @@ def log_reroute(model: Model, exc: ProviderError) -> None:
 
 def attempts_header(attempts: list[dict[str, Any]]) -> str:
     """``model:status`` per attempt, in order, e.g. ``gemini-3-flash-preview:429,o4-mini:200``."""
-    return ",".join(f"{a['model']}:{a.get('status') or a.get('code') or 'err'}" for a in attempts)
+    return ",".join(
+        f"{str(a['model']).replace(',', '_').replace(':', '_')}:{a.get('status') or a.get('code') or 'err'}"
+        for a in attempts
+    )
 
 
 @dataclass

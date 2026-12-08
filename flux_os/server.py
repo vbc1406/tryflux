@@ -130,11 +130,31 @@ def _log_upstream_failure(context: str, detail: str) -> None:
 def _upstream_message(debug: bool, detail: str, exc: Exception | None = None) -> str:
     if getattr(exc, "attempts", None) and exc.attempts[-1].get("code") == "empty_reply":  # type: ignore[union-attr]
         return EMPTY_REPLY_MESSAGE  # fixed text, safe to show and actionable
-    return detail if debug else "upstream request failed"
+    return sanitize_reason(detail, 2000) if debug else "upstream request failed"
 
 
 def _json_size(messages: list[dict[str, Any]]) -> int:
-    return len(json.dumps(messages, separators=(",", ":")).encode("utf-8"))
+    """Approximate in-memory size of a message list, so the history cap bounds real memory.
+
+    The JSON byte count undercounts badly (many tiny dicts cost ~15x their serialised size), so walk the
+    structure and charge each container and string its Python object overhead. Shared sub-objects are counted
+    each time they are reached, which only makes the estimate conservative.
+    """
+    total, stack = 0, [messages]
+    while stack:
+        obj = stack.pop()
+        if isinstance(obj, dict):
+            total += 232 + 100 * len(obj)
+            stack.extend(obj.keys())
+            stack.extend(obj.values())
+        elif isinstance(obj, (list, tuple)):
+            total += 56 + 8 * len(obj)
+            stack.extend(obj)
+        elif isinstance(obj, str):
+            total += 49 + len(obj.encode("utf-8"))
+        else:
+            total += 32
+    return total
 
 
 class _History:
@@ -179,6 +199,8 @@ _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 def _hostname(netloc: str) -> str:
     """Host part of a Host header or Origin netloc, without port or IPv6 brackets."""
     netloc = netloc.strip().lower()
+    if any(c in netloc for c in "@/?#\\"):  # userinfo, path or fragment: not a real Host/Origin netloc
+        return ""
     if netloc.startswith("["):
         return netloc[1 : netloc.find("]")] if "]" in netloc else netloc
     return netloc.rsplit(":", 1)[0] if netloc.count(":") == 1 else netloc
@@ -270,13 +292,17 @@ def create_app(
 
     @app.middleware("http")
     async def auth(request: Request, call_next: Any) -> Response:
-        # scope["path"] is what the router matches; request.url is rebuilt from the client's Host header
-        # on older Starlette versions, so it must not decide who needs a key.
-        path = request.scope["path"]
+        # Under an ASGI server that sets root_path (uvicorn --root-path, a path-prefixing proxy) scope["path"]
+        # is root_path + route path, while Starlette routes on the stripped form. Test both spellings so the
+        # prefix check can never disagree with the router and fail open.
+        raw = request.scope["path"]
+        root = request.scope.get("root_path", "")
+        stripped = raw[len(root) :] if root and raw.startswith(root) else raw
+        path = stripped
         required = None
-        if admin_key and path.startswith("/v1/flux/"):
+        if admin_key and any(p.startswith("/v1/flux/") for p in (raw, stripped)):
             required = admin_key
-        elif path.startswith("/v1/"):
+        elif any(p.startswith("/v1/") for p in (raw, stripped)):
             required = api_key
         if required:
             header = request.headers.get("authorization", "")
@@ -466,7 +492,10 @@ def create_app(
                 "code": exc.status_code,
             }
             if debug_errors:
-                error["attempts"] = exc.attempts
+                error["attempts"] = [
+                    {**a, "error": sanitize_reason(a["error"], 400)} if a.get("error") else a
+                    for a in exc.attempts
+                ]
             return JSONResponse({"error": error}, status_code=exc.status_code, headers=_error_headers(exc))
 
     # ── OpenAI Responses API ────────────────────────────────────────────────

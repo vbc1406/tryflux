@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Security
+- **Auth bypass fixed:** when the ASGI server set `root_path` (for example `uvicorn --root-path /api`), the `/v1/*` and `/v1/flux/*` key checks were skipped. The prefix test now accepts either spelling of the path. Deployments using `root_path` should upgrade.
+- `FLUX_OS_DISABLE` / `FLUX_OS_ONLY_MODELS` now also cover provider-prefixed spellings of a catalog model's upstream id (for example `groq/openai/gpt-oss-20b`), are case-insensitive, accept the upstream spelling, and warn at startup about entries that match nothing. Dated snapshots such as `gpt-4o-2024-08-06` are still separate model names; list them explicitly.
+- Error text is scrubbed more thoroughly: keys passed to `FluxOS(api_keys=...)`, env vars ending `_TOKEN`/`_SECRET`, `xai-`, `key=` parameters, URL userinfo, `password`/`client_secret` fields, long unprefixed tokens, look-alike Unicode spellings and control characters. `FLUX_OS_DEBUG_ERRORS` responses are now scrubbed too.
+- `max_tokens` is clamped even when `max_completion_tokens` is also sent.
+- The `previous_response_id` history cap now measures estimated in-memory size instead of JSON bytes, so it bounds real memory. Fewer long conversations fit under the default cap.
+- Host and Origin values containing `@`, `/`, `?` or `#` are refused in local mode. `x-flux-attempts` can no longer be forged through a model name.
+- CI audits `requirements.lock` itself.
+
 - Docs: production checklist now covers the admin key, firewalling and proxy rate limiting, plus an nginx example.
 
 ## 0.4.0 (2026-12-03)
