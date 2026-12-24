@@ -258,6 +258,7 @@ class Router:
         response_format: Any = None,
         max_tokens: int | None = None,
         mode: str | None = None,
+        tool_choice: Any = None,
     ) -> Decision:
         """Pick a model for an OpenAI-style chat request.
 
@@ -280,11 +281,17 @@ class Router:
                 "no models available: set at least one provider key "
                 "(OPENAI_API_KEY, ANTHROPIC_API_KEY, GOOGLE_API_KEY, GROQ_API_KEY, MISTRAL_API_KEY, ...)"
             )
+        forced = analysis.needs_tools and (
+            tool_choice == "required"
+            or (isinstance(tool_choice, dict) and tool_choice.get("type") in ("function", "tool", "any"))
+        )
         eligible, dropped = [], {}
         need_ctx = analysis.input_tokens + analysis.output_tokens
         for m in pool:
             if analysis.needs_tools and not m.tools:
                 dropped[m.id] = "no tool support"
+            elif forced and not m.forced_tools:
+                dropped[m.id] = "no forced tool_choice"
             elif analysis.needs_vision and not m.vision:
                 dropped[m.id] = "no vision"
             elif analysis.needs_json and not m.json_mode:
@@ -298,6 +305,7 @@ class Router:
                 n
                 for n, on in (
                     ("tools", analysis.needs_tools),
+                    ("forced tool_choice", forced),
                     ("vision", analysis.needs_vision),
                     ("json", analysis.needs_json),
                 )

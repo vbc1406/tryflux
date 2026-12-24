@@ -190,3 +190,39 @@ Vendor tables used alongside it:
 Effect on routing: reasoning prompts of mid complexity no longer land on the $0.10 tier. The README's primes example
 now picks `gpt-6.1-terra` ($1 / $5) instead of `gpt-6-luna`. Revert the reasoning cells above if cost matters more
 than the HLE ordering for your workload.
+
+## 2026-12-24 refresh
+
+No live provider calls were made (no working keys), so none of the added models is live-tested.
+
+### Price and lifecycle
+
+| Change | Source |
+|---|---|
+| Long-context tiers: OpenAI above 272K input tokens pays 2x input, 1.5x output | per-model pages `developers.openai.com/api/docs/models/<id>` |
+| Claude Haiku 5.5 above 100K input tokens: $0.50 / $2.50 | https://platform.claude.com/docs/en/about-claude/pricing |
+| Gemini 3.1 Pro above 200K: $4 / $18; Gemini 3.8 Flash $1.50 / $7.50 from 2027-01-01 | https://ai.google.dev/gemini-api/docs/pricing |
+| `gpt-5.6-sol`: $5 / $30 | https://developers.openai.com/api/docs/models/gpt-5.6-sol |
+| Forced tool use returns 400 on Fable 5.x, Opus 5.5 / 5.6, Sonnet 5.5 / 5.6 | https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools |
+| `gpt-4o`, `gpt-4o-mini` removed ahead of the 2027-01-14 shutdown | https://developers.openai.com/api/docs/deprecations |
+
+### Added
+
+| Model | Price | Context / max output | Source |
+|---|---|---|---|
+| `claude-opus-5-6` | $4 / $20 | 1M / 128K | https://platform.claude.com/docs/en/about-claude/pricing |
+| `claude-sonnet-5-6` | $2 / $10 | 1M / 128K | https://platform.claude.com/docs/en/models/sonnet-5-6/overview |
+| `gpt-6.3-astra` | $8 / $40 | 1.05M / 128K | https://developers.openai.com/api/docs/models/gpt-6.3-astra |
+| `gemini-helium` | $1.50 / $7.50 | 1,048,576 / 65,536 | https://ai.google.dev/gemini-api/docs/models/gemini-helium |
+| `mistral-large-4` (`mistral-large-4-0`) | $0.70 / $2.10 | 1M / **32,768 assumed**, not published | https://docs.mistral.ai/models/mistral-large-4-0 |
+
+`claude-opus-5-6` needs 30-day data retention unless the organisation is eligible for zero data retention.
+
+Not added: Mistral 5 Flash and Nano (public preview).
+
+### Ratings
+
+Anthropic's launch table (https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6), Terminal-Bench 4.1 /
+FrontierCode 2.0 / AA Intelligence Index v5.1: Opus 5.6 73.0 / 57.6 / 65; Sonnet 5.6 67.9 / 52.1 / 59;
+GPT-6.3 Astra 67.3 / 44.1 / 61; Gemini Helium 60.0 / 37.0 / 55. Mistral Large 4 (Artificial Analysis, high
+effort): Terminal-Bench 4.1 24.7, index 24. Sizes of the steps are judgement; all five are provisional.

@@ -115,7 +115,7 @@ def cmd_models(args: argparse.Namespace) -> int:
                 "yes" if ok else "-",
                 m.id,
                 m.provider,
-                f"${m.input_cost:g}/${m.output_cost:g}",
+                f"${m.prices()[0]:g}/${m.prices()[1]:g}",
                 f"{m.context_window // 1000}k",
                 flags,
                 f"{m.quality_for('general'):.2f}",

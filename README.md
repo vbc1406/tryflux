@@ -55,7 +55,7 @@ flux-os route --all "Prove that there are infinitely many primes"
 model:       gpt-6.1-terra  (openai)
 task:        reasoning   complexity 0.55   quality bar 0.84
 est. cost:   $0.005014
-reroute to:  gemini-4-hydrogen, gpt-6.2-sol, gpt-6.1-sol
+reroute to:  gemini-helium, gemini-4-hydrogen, claude-sonnet-5-6
 ```
 
 With no keys set, flux-os ranks the whole catalog. Once you set keys it only considers models you can
@@ -277,12 +277,19 @@ instead. The catalog decides whether a coding turn needs a frontier model.
 
 ## Model catalog
 
-35 current models from OpenAI, Anthropic, Google, Groq and Mistral ship in
+38 current models from OpenAI, Anthropic, Google, Groq and Mistral ship in
 [`flux_os/models.json`](flux_os/models.json), with prices (USD per 1M tokens), context windows,
 capabilities and per-task quality ratings. Run `flux-os models --all` to list them. The quality
 ratings are editorial estimates built from public benchmarks, not measurements of your
 workload, and some (for example `gpt-6.1-sol` and the Gemini 4 models) are provisional; see
 [`docs/catalog-sources.md`](docs/catalog-sources.md).
+
+Cost estimates use the long-context rate where a provider has one (above 100k input tokens for Claude
+Haiku 5.5, 200k for Gemini 3.1 Pro, 272k for OpenAI) and switch to announced new prices on their date.
+
+**Forced tool calls.** Claude Fable 5.x and Claude 5.5 / 5.6 Opus and Sonnet reject `tool_choice:
+"required"` and a named tool, so `auto` leaves them out of such requests. Pinning one returns the
+provider's error.
 
 **Models your account can't call.** The catalog lists models, not what your plan allows. A model
 that is gated on your tier (for example `mistral-large-3` returning 403 `tier_not_allowed`) or heavily rate-limited will be
