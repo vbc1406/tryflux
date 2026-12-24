@@ -50,7 +50,7 @@ async def test_health_and_models(http) -> None:
     root = (await http.get("/")).json()
     assert set(root) == {"status", "version"}
     ids = [m["id"] for m in (await http.get("/v1/models")).json()["data"]]
-    assert ids[:3] == ["auto", "flux-cheap", "flux-fast"]
+    assert ids[:2] == ["auto", "flux-fast"]
 
 
 async def test_body_limit(http, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -97,7 +97,7 @@ def test_openai_sync_sdk_over_real_socket(live_url) -> None:
 
 async def test_openai_sdk_streaming(oai: AsyncOpenAI) -> None:
     stream = await oai.chat.completions.create(
-        model="flux-cheap", messages=[{"role": "user", "content": "hi"}], stream=True
+        model="flux-fast", messages=[{"role": "user", "content": "hi"}], stream=True
     )
     text = "".join([c.choices[0].delta.content or "" async for c in stream if c.choices])
     assert text.startswith("hello from")

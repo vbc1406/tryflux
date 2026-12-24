@@ -60,9 +60,3 @@ def test_action_tool_bar_can_be_switched_off(keys: None, monkeypatch: pytest.Mon
     read_only = r.route(ASK, tools=[_tool("lookup_team")])
     acting = r.route(ASK, tools=[_tool("send_email")])
     assert acting.quality_bar == read_only.quality_bar
-
-
-def test_cheap_mode_keeps_its_discount_with_action_tools(router: Router) -> None:
-    auto = router.route(ASK, tools=[_tool("send_email")])
-    cheap = router.route(ASK, tools=[_tool("send_email")], mode="cheap")
-    assert cheap.quality_bar < auto.quality_bar

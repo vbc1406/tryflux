@@ -1,4 +1,4 @@
-"""Builds the n8n test workflows: 2 tasks (easy, hard) x 3 router modes (auto, cheap, fast).
+"""Builds the n8n test workflows: 2 tasks (easy, hard) x 2 router modes (auto, fast).
 
 Writes files/workflows/<task>_<mode>.json and files/credentials.json. Also exposes TASKS (with the
 expected emails) so bench.py can grade each run.
@@ -8,7 +8,7 @@ import json
 import pathlib
 
 HERE = pathlib.Path(__file__).parent
-MODES = {"auto": "flux-auto", "cheap": "flux-cheap", "fast": "flux-fast"}
+MODES = {"auto": "flux-auto", "fast": "flux-fast"}
 
 EASY_NOTES = """Acme Robotics onboarding kickoff, 2026-11-29. Attendees: Priya Nataraj, Arjun Rao, Meera Iyer, Lukas Weber.
 - Decided: pilot starts 2026-12-10 with the warehouse team only.

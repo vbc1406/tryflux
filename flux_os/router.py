@@ -24,7 +24,7 @@ from typing import Any
 from .catalog import Catalog, Model
 from .classifier import Analysis, classify
 
-MODES = ("auto", "cheap", "fast")
+MODES = ("auto", "fast")
 
 _DIRECTIVES = {
     "": "auto",
@@ -33,9 +33,6 @@ _DIRECTIVES = {
     "flux-os": "auto",
     "flux": "auto",
     "router": "auto",
-    "cheap": "cheap",
-    "flux-cheap": "cheap",
-    "auto:cheap": "cheap",
     "fast": "fast",
     "flux-fast": "fast",
     "auto:fast": "fast",
@@ -54,7 +51,6 @@ _ACTION_VERBS = frozenset(
     "cancel schedule invite submit approve reject execute run deploy merge commit push sms notify dial tweet "
     "reply forward".split()
 )
-CHEAP_BAR_DISCOUNT = 0.06
 # Ratings are editorial and rounded to 0.01, so a model within this distance of the bar counts as
 # clearing it (otherwise a 0.002 shortfall buys a pricier model with no measurable quality gain).
 DEFAULT_QUALITY_TOLERANCE = 0.02
@@ -262,7 +258,7 @@ class Router:
     ) -> Decision:
         """Pick a model for an OpenAI-style chat request.
 
-        ``model`` accepts a directive (``auto``, ``flux-cheap``, ``flux-fast``)
+        ``model`` accepts a directive (``auto``, ``flux-fast``)
         or a concrete model id, which is honoured as-is (pinned).
         """
         analysis = classify(messages, tools=tools, response_format=response_format, max_tokens=max_tokens)
@@ -322,8 +318,6 @@ class Router:
             bar = max(bar, TOOL_BAR_MIN)
         if acting:
             bar = max(bar, self.action_tool_bar)
-        if mode == "cheap":
-            bar -= CHEAP_BAR_DISCOUNT
         bar = max(0.0, min(bar, 0.99))
 
         def quality(m: Model) -> float:
@@ -370,7 +364,7 @@ class Router:
         model = self.catalog.get(name) or self.catalog.resolve_passthrough(name)
         if model is None:
             raise RoutingError(
-                f"unknown model '{name}'. Use 'auto' (or flux-cheap / flux-fast), "
+                f"unknown model '{name}'. Use 'auto' (or flux-fast), "
                 "a catalog id (see `flux-os models`), or 'provider/model' such as 'ollama/llama3.2'"
             )
         blocked = self.catalog.pin_blocked(model, in_catalog=self.catalog.get(name) is not None)

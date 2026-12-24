@@ -1,6 +1,6 @@
 """Runs the email-agent workflows repeatedly through flux-os and grades each run.
 
-Matrix: provider set (all, no-anthropic) x task (easy, hard) x mode (auto, cheap, fast) x REPS.
+Matrix: provider set (all, no-anthropic) x task (easy, hard) x mode (auto, fast) x REPS.
 Results append to results.jsonl (resumable: finished runs are skipped). Provider keys are read from
 the repo's .env (gitignored) and only passed to the flux-os process environment; they are never
 written or printed. See README.md in this folder.
@@ -74,7 +74,7 @@ def http(url: str, method: str = "GET", token: str | None = None):
 
 
 def restart_flux(set_name: str) -> pathlib.Path:
-    subprocess.run(["pkill", "-f", "flux-os serve"], check=False)
+    subprocess.run(["pkill", "-f", "flux[-_]os serve"], check=False)
     for _ in range(50):  # wait until the old server has released the port
         try:
             http("http://127.0.0.1:8000/health")

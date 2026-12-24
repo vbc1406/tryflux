@@ -37,7 +37,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
     available = flux.catalog.available()
     print(f"flux-os {__version__}", file=sys.stderr)
     print(
-        f"  OpenAI API:    http://{host}:{port}/v1   (model: auto | flux-cheap | flux-fast)",
+        f"  OpenAI API:    http://{host}:{port}/v1   (model: auto | flux-fast)",
         file=sys.stderr,
     )
     print(f"  Anthropic API: http://{host}:{port}      (ANTHROPIC_BASE_URL)", file=sys.stderr)
@@ -165,7 +165,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     r = sub.add_parser("route", help="show which model a prompt would be routed to (no API call)")
     r.add_argument("prompt", nargs="*")
-    r.add_argument("--mode", default="auto", help="auto | cheap | fast")
+    r.add_argument("--mode", default="auto", help="auto | fast")
     r.add_argument("--tools", action="store_true", help="treat as an agent step with tools")
     r.add_argument("--json-output", action="store_true", help="request needs JSON mode")
     r.add_argument("--all", action="store_true", help="route over the full catalog, ignoring keys")

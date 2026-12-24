@@ -14,7 +14,7 @@ print(decision.model.id)
 # 2) Route and call. Fails over to the next-best model on 429s, 5xx, timeouts.
 flux = FluxOS()
 resp = flux.chat.completions.create(
-    model="auto",  # or flux-cheap / flux-fast / a concrete model id
+    model="auto",  # or flux-fast / a concrete model id
     messages=[{"role": "user", "content": "Give me three names for a coffee shop."}],
 )
 print(resp.choices[0].message.content)
