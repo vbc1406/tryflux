@@ -1,6 +1,6 @@
 """Runs the email-agent workflows repeatedly through flux-os and grades each run.
 
-Matrix: provider set (all, no-anthropic) x task (easy, hard) x mode (auto, cheap, fast) x REPS.
+Matrix: provider set (all, no-anthropic) x task (easy, hard) x mode (auto, fast) x REPS.
 Results append to results.jsonl (resumable: finished runs are skipped). Provider keys are read from
 the repo's .env (gitignored) and only passed to the flux-os process environment; they are never
 written or printed. See README.md in this folder.

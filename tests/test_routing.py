@@ -67,12 +67,10 @@ def test_fast_mode_prefers_low_latency(router: Router) -> None:
     assert fast.model.latency_ms <= auto_.model.latency_ms
 
 
-def test_cheap_mode_never_costs_more(router: Router) -> None:
-    for text in (EASY, HARD, "Compare Postgres and MySQL for analytics"):
-        assert (
-            router.route(msgs(text), model="flux-cheap").estimated_cost
-            <= router.route(msgs(text)).estimated_cost
-        )
+@pytest.mark.parametrize("name", ["cheap", "flux-cheap", "auto:cheap"])
+def test_the_removed_cheap_mode_is_refused(router: Router, name: str) -> None:
+    with pytest.raises(RoutingError, match="unknown model"):
+        router.route(msgs(EASY), model=name)
 
 
 def test_tools_filter_to_tool_capable_models(router: Router) -> None:
@@ -126,7 +124,7 @@ def test_passthrough_models(router: Router) -> None:
 def test_directives() -> None:
     assert parse_directive("auto") == ("auto", None)
     assert parse_directive(None) == ("auto", None)
-    assert parse_directive("flux-cheap") == ("cheap", None)
+    assert parse_directive("flux-fast") == ("fast", None)
     assert parse_directive("gpt-5") == (None, "gpt-5")
 
 

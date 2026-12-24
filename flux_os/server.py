@@ -44,7 +44,7 @@ from .translate import (
 )
 from .validate import validate_anthropic_body, validate_chat_request, validate_responses_body
 
-DIRECTIVES = ("auto", "flux-cheap", "flux-fast")
+DIRECTIVES = ("auto", "flux-fast")
 
 # The dashboard loads only its own files, runs no inline script or style, and can't be framed.
 DASHBOARD_HEADERS = {

@@ -74,7 +74,7 @@ from openai import OpenAI
 
 client = OpenAI(base_url="http://localhost:8000/v1", api_key="unused")
 resp = client.chat.completions.create(
-    model="auto",   # or flux-cheap / flux-fast / a concrete model id
+    model="auto",   # or flux-fast / a concrete model id
     messages=[{"role": "user", "content": "Explain backpropagation in two sentences."}],
 )
 print(resp.model)   # the model that served it
@@ -164,12 +164,11 @@ middle of a step. Two limits to know about:
 | `model=` | Behaviour |
 |---|---|
 | `auto` | Cheapest model that clears the quality bar (default) |
-| `flux-cheap` | Lowers the bar slightly and saves more |
 | `flux-fast` | Lowest-latency model that clears the bar |
 | `gpt-5`, `claude-sonnet-5`, ... | Pinned: that exact model, never swapped (unless you allow rerouting) |
 | `ollama/llama3.2`, `groq/<id>`, ... | Pinned to any model on a known provider, even if it isn't in the catalog |
 
-You can also set the mode per request with the `X-Flux-Mode: cheap|fast|auto` header, or
+You can also set the mode per request with the `X-Flux-Mode: fast|auto` header, or
 for the whole server with `FLUX_OS_DEFAULT_MODE`.
 
 ### Response headers
@@ -248,7 +247,7 @@ Everything works with nothing but provider keys. For more control:
 | `FLUX_OS_ADMIN_KEY` | none | Separate key for `/v1/flux/*` (dashboard data and the pause switch). When set, only it opens those routes (`FLUX_OS_API_KEY` no longer does), and it does not open the model endpoints unless the two are equal. |
 | `FLUX_OS_ALLOWED_HOSTS` | none | Extra `Host` / `Origin` names accepted when flux-os runs on loopback **without** `FLUX_OS_API_KEY` (for example a local reverse proxy name). Loopback names are always accepted. |
 | `FLUX_OS_HOST` / `FLUX_OS_PORT` | `127.0.0.1` / `8000` | Bind address (`PORT` is honoured too) |
-| `FLUX_OS_DEFAULT_MODE` | `auto` | `auto`, `cheap` or `fast` |
+| `FLUX_OS_DEFAULT_MODE` | `auto` | `auto` or `fast` |
 | `FLUX_OS_ROUTE_ALL` | off | Treat every model name as `auto`, for tools that hard-code a model (Claude Code) |
 | `FLUX_OS_REROUTE_PINNED` | off | Let pinned models fall back too (per request: `X-Flux-Reroute: true`) |
 | `FLUX_OS_ALLOW_OVERSIZE` | off | Forward a pinned catalog model's request even when the input exceeds its context window (default: loud 400, nothing sent) |

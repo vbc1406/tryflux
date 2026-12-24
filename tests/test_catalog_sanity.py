@@ -19,7 +19,7 @@ def _router(monkeypatch: pytest.MonkeyPatch, *keys: str) -> Router:
 
 
 @pytest.mark.parametrize("key", KEYS)
-@pytest.mark.parametrize("mode", ["auto", "cheap", "fast"])
+@pytest.mark.parametrize("mode", ["auto", "fast"])
 def test_easy_prompt_never_lands_on_the_priciest_model(
     monkeypatch: pytest.MonkeyPatch, key: str, mode: str
 ) -> None:

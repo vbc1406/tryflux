@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Removed
+- **Breaking:** the `cheap` mode (`flux-cheap`, `auto:cheap`, `X-Flux-Mode: cheap`, `FLUX_OS_DEFAULT_MODE=cheap`, `--mode cheap`). It lowered the quality bar, and in a live agent benchmark it often emailed the wrong person. Use `auto`, which already picks the cheapest model that clears the bar. For lower cost, `FLUX_OS_QUALITY_OFFSET` shifts the bar.
+
 ### Catalog, 2026-12-24 (38 models, was 35)
 - Added `claude-opus-5-6`, `claude-sonnet-5-6`, `gpt-6.3-astra`, `gemini-helium` and `mistral-large-4`.
 - Removed `gpt-4o` and `gpt-4o-mini` (OpenAI shutdown, 2027-01-14). Pinning either name still passes it through to OpenAI.

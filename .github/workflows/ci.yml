@@ -71,4 +71,4 @@ jobs:
       - run: |
           docker run -d --name flux -p 8000:8000 -e OPENAI_API_KEY=dummy -e FLUX_OS_API_KEY=dummy-ci-key flux-os
           for i in $(seq 1 30); do curl -fs localhost:8000/health && break; sleep 1; done
-          curl -fs -H "Authorization: Bearer dummy-ci-key" localhost:8000/v1/models | grep -q flux-cheap
+          curl -fs -H "Authorization: Bearer dummy-ci-key" localhost:8000/v1/models | grep -q flux-fast
