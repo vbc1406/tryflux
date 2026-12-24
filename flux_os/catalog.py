@@ -12,6 +12,7 @@ import os
 import re
 import sys
 from dataclasses import dataclass, field
+from datetime import date, datetime, timezone
 from importlib import resources
 from typing import Any
 
@@ -86,6 +87,14 @@ class Model:
     # "responses": send tool requests to OpenAI's /v1/responses (GPT-5.6 / 6.x refuse function
     # tools with reasoning on /v1/chat/completions)
     tools_api: str = "chat"
+    # False: the model answers 400 to tool_choice "required" or a named tool
+    forced_tools: bool = True
+    # requests with more input tokens than this pay the long-context rates (0: one flat price)
+    long_context_over: int = 0
+    long_input_cost: float = 0.0
+    long_output_cost: float = 0.0
+    # announced price changes: {"from": "YYYY-MM-DD", "input_cost": ..., "output_cost": ...}
+    price_changes: tuple[dict[str, Any], ...] = ()
 
     @property
     def upstream_id(self) -> str:
@@ -95,15 +104,30 @@ class Model:
         q = self.quality
         return float(q.get(task, q.get("general", 0.5)))
 
+    def prices(self, input_tokens: int = 0, on: date | None = None) -> tuple[float, float]:
+        """(input, output) USD per 1M tokens for a request of this size on ``on`` (default: today, UTC)."""
+        base_in, base_out = self.input_cost, self.output_cost
+        long_in, long_out = self.long_input_cost, self.long_output_cost
+        if self.price_changes:
+            today = (on or datetime.now(timezone.utc).date()).isoformat()
+            for change in sorted(self.price_changes, key=lambda c: str(c["from"])):
+                if today >= change["from"]:
+                    base_in, base_out = change["input_cost"], change["output_cost"]
+        if self.long_context_over and input_tokens > self.long_context_over:
+            return long_in, long_out
+        return base_in, base_out
+
     def estimate_cost(self, input_tokens: int, output_tokens: int) -> float:
-        return (input_tokens * self.input_cost + output_tokens * self.output_cost) / 1_000_000
+        input_cost, output_cost = self.prices(input_tokens)
+        return (input_tokens * input_cost + output_tokens * output_cost) / 1_000_000
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> Model:
         known = {f for f in cls.__dataclass_fields__}
         data = {k: v for k, v in d.items() if k in known}
-        if "drop_params" in data:
-            data["drop_params"] = tuple(data["drop_params"])
+        for key in ("drop_params", "price_changes"):
+            if key in data:
+                data[key] = tuple(data[key])
         if not data.get("name"):
             data["name"] = data["id"]
         return cls(**data)

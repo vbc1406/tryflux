@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Catalog, 2026-12-24 (38 models, was 35)
+- Added `claude-opus-5-6`, `claude-sonnet-5-6`, `gpt-6.3-astra`, `gemini-helium` and `mistral-large-4`.
+- Removed `gpt-4o` and `gpt-4o-mini` (OpenAI shutdown, 2027-01-14). Pinning either name still passes it through to OpenAI.
+- `gpt-5.6-sol` is $5 / $30: its promotional $4 / $20 price ended.
+
+### Fixed
+- Cost estimates and routing used the short-context price for any request size. Claude Haiku 5.5 (above 100k input tokens), Gemini 3.1 Pro (above 200k) and every OpenAI model (above 272k) now use their long-context price.
+- `gemini-3.8-flash` switches to $1.50 / $7.50 on 2027-01-01 without a catalog update.
+- With `tool_choice` `"required"` or a named tool, `auto` no longer picks models that reject forced tool use.
+
 ### Security
 - **Auth bypass fixed:** when the ASGI server set `root_path` (for example `uvicorn --root-path /api`), the `/v1/*` and `/v1/flux/*` key checks were skipped. The prefix test now accepts either spelling of the path. Deployments using `root_path` should upgrade.
 - `FLUX_OS_DISABLE` / `FLUX_OS_ONLY_MODELS` now also cover provider-prefixed spellings of a catalog model's upstream id (for example `groq/openai/gpt-oss-20b`), are case-insensitive, accept the upstream spelling, and warn at startup about entries that match nothing. Dated snapshots such as `gpt-4o-2024-08-06` are still separate model names; list them explicitly.

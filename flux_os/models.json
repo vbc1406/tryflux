@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-11-29",
+  "updated": "2026-12-24",
   "prices": "USD per 1M tokens",
   "models": [
     {
@@ -63,7 +63,10 @@
       "drop_params": [
         "temperature",
         "top_p"
-      ]
+      ],
+      "long_context_over": 100000,
+      "long_input_cost": 0.5,
+      "long_output_cost": 2.5
     },
     {
       "id": "claude-sonnet-5",
@@ -129,7 +132,42 @@
       "drop_params": [
         "temperature",
         "top_p"
-      ]
+      ],
+      "forced_tools": false
+    },
+    {
+      "id": "claude-sonnet-5-6",
+      "provider": "anthropic",
+      "name": "Claude Sonnet 5.6",
+      "input_cost": 2.0,
+      "output_cost": 10.0,
+      "context_window": 1000000,
+      "max_output_tokens": 128000,
+      "tools": true,
+      "vision": true,
+      "json_mode": true,
+      "latency_ms": 1600,
+      "quality": {
+        "simple_qa": 0.91,
+        "conversation": 0.91,
+        "translation": 0.89,
+        "classification": 0.91,
+        "extraction": 0.9,
+        "summarization": 0.9,
+        "code_generation": 0.95,
+        "code_review": 0.9,
+        "creative_writing": 0.91,
+        "analysis": 0.93,
+        "reasoning": 0.94,
+        "function_calling": 0.94,
+        "long_document": 0.9,
+        "general": 0.93
+      },
+      "drop_params": [
+        "temperature",
+        "top_p"
+      ],
+      "forced_tools": false
     },
     {
       "id": "claude-sonnet-4-6",
@@ -257,7 +295,42 @@
       "drop_params": [
         "temperature",
         "top_p"
-      ]
+      ],
+      "forced_tools": false
+    },
+    {
+      "id": "claude-opus-5-6",
+      "provider": "anthropic",
+      "name": "Claude Opus 5.6",
+      "input_cost": 4.0,
+      "output_cost": 20.0,
+      "context_window": 1000000,
+      "max_output_tokens": 128000,
+      "tools": true,
+      "vision": true,
+      "json_mode": true,
+      "latency_ms": 3000,
+      "drop_params": [
+        "temperature",
+        "top_p"
+      ],
+      "quality": {
+        "simple_qa": 0.94,
+        "conversation": 0.94,
+        "translation": 0.92,
+        "classification": 0.94,
+        "extraction": 0.93,
+        "summarization": 0.93,
+        "code_generation": 0.99,
+        "code_review": 0.97,
+        "creative_writing": 0.95,
+        "analysis": 0.95,
+        "reasoning": 0.98,
+        "function_calling": 0.97,
+        "long_document": 0.93,
+        "general": 0.96
+      },
+      "forced_tools": false
     },
     {
       "id": "claude-fable-5-1",
@@ -290,7 +363,8 @@
       "drop_params": [
         "temperature",
         "top_p"
-      ]
+      ],
+      "forced_tools": false
     },
     {
       "id": "claude-fable-5-2",
@@ -323,7 +397,8 @@
         "function_calling": 0.95,
         "long_document": 0.93,
         "general": 0.96
-      }
+      },
+      "forced_tools": false
     },
     {
       "id": "gemini-3.1-flash-lite",
@@ -439,7 +514,14 @@
         "function_calling": 0.82,
         "long_document": 0.88,
         "general": 0.88
-      }
+      },
+      "price_changes": [
+        {
+          "from": "2027-01-01",
+          "input_cost": 1.5,
+          "output_cost": 7.5
+        }
+      ]
     },
     {
       "id": "gemini-3.1-pro-preview",
@@ -468,7 +550,10 @@
         "function_calling": 0.71,
         "long_document": 0.94,
         "general": 0.91
-      }
+      },
+      "long_context_over": 200000,
+      "long_input_cost": 4.0,
+      "long_output_cost": 18.0
     },
     {
       "id": "gemini-4-hydrogen",
@@ -497,6 +582,35 @@
         "function_calling": 0.88,
         "long_document": 0.9,
         "general": 0.9
+      }
+    },
+    {
+      "id": "gemini-helium",
+      "provider": "google",
+      "name": "Gemini Helium",
+      "input_cost": 1.5,
+      "output_cost": 7.5,
+      "context_window": 1048576,
+      "max_output_tokens": 65536,
+      "tools": true,
+      "vision": true,
+      "json_mode": true,
+      "latency_ms": 3500,
+      "quality": {
+        "simple_qa": 0.91,
+        "conversation": 0.9,
+        "translation": 0.89,
+        "classification": 0.91,
+        "extraction": 0.9,
+        "summarization": 0.9,
+        "code_generation": 0.92,
+        "code_review": 0.86,
+        "creative_writing": 0.88,
+        "analysis": 0.92,
+        "reasoning": 0.92,
+        "function_calling": 0.9,
+        "long_document": 0.9,
+        "general": 0.91
       }
     },
     {
@@ -648,6 +762,36 @@
       }
     },
     {
+      "id": "mistral-large-4",
+      "provider": "mistral",
+      "provider_model_id": "mistral-large-4-0",
+      "name": "Mistral Large 4",
+      "input_cost": 0.7,
+      "output_cost": 2.1,
+      "context_window": 1000000,
+      "max_output_tokens": 32768,
+      "tools": true,
+      "vision": true,
+      "json_mode": true,
+      "latency_ms": 2500,
+      "quality": {
+        "simple_qa": 0.86,
+        "conversation": 0.85,
+        "translation": 0.89,
+        "classification": 0.85,
+        "extraction": 0.84,
+        "summarization": 0.84,
+        "code_generation": 0.86,
+        "code_review": 0.8,
+        "creative_writing": 0.8,
+        "analysis": 0.83,
+        "reasoning": 0.76,
+        "function_calling": 0.84,
+        "long_document": 0.82,
+        "general": 0.85
+      }
+    },
+    {
       "id": "mistral-large-3",
       "provider": "mistral",
       "provider_model_id": "mistral-large-2512",
@@ -708,35 +852,6 @@
       }
     },
     {
-      "id": "gpt-4o-mini",
-      "provider": "openai",
-      "name": "GPT-4o Mini",
-      "input_cost": 0.15,
-      "output_cost": 0.6,
-      "context_window": 128000,
-      "max_output_tokens": 16384,
-      "tools": true,
-      "vision": true,
-      "json_mode": true,
-      "latency_ms": 800,
-      "quality": {
-        "simple_qa": 0.78,
-        "conversation": 0.82,
-        "translation": 0.78,
-        "classification": 0.8,
-        "extraction": 0.78,
-        "summarization": 0.78,
-        "code_generation": 0.78,
-        "code_review": 0.65,
-        "creative_writing": 0.74,
-        "analysis": 0.72,
-        "reasoning": 0.62,
-        "function_calling": 0.78,
-        "long_document": 0.74,
-        "general": 0.76
-      }
-    },
-    {
       "id": "gpt-5.6-luna",
       "provider": "openai",
       "name": "GPT-5.6 Luna",
@@ -772,7 +887,10 @@
         "function_calling": 0.8,
         "long_document": 0.42,
         "general": 0.85
-      }
+      },
+      "long_context_over": 272000,
+      "long_input_cost": 0.4,
+      "long_output_cost": 1.8
     },
     {
       "id": "gpt-6-luna",
@@ -810,7 +928,10 @@
         "function_calling": 0.82,
         "long_document": 0.42,
         "general": 0.85
-      }
+      },
+      "long_context_over": 272000,
+      "long_input_cost": 0.2,
+      "long_output_cost": 0.75
     },
     {
       "id": "gpt-6.1-terra",
@@ -848,7 +969,10 @@
         "function_calling": 0.89,
         "long_document": 0.8,
         "general": 0.89
-      }
+      },
+      "long_context_over": 272000,
+      "long_input_cost": 2.0,
+      "long_output_cost": 7.5
     },
     {
       "id": "gpt-5.6-terra",
@@ -886,43 +1010,17 @@
         "function_calling": 0.89,
         "long_document": 0.8,
         "general": 0.89
-      }
-    },
-    {
-      "id": "gpt-4o",
-      "provider": "openai",
-      "name": "GPT-4o",
-      "input_cost": 2.5,
-      "output_cost": 10.0,
-      "context_window": 128000,
-      "max_output_tokens": 16384,
-      "tools": true,
-      "vision": true,
-      "json_mode": true,
-      "latency_ms": 2500,
-      "quality": {
-        "simple_qa": 0.88,
-        "conversation": 0.88,
-        "translation": 0.86,
-        "classification": 0.88,
-        "extraction": 0.84,
-        "summarization": 0.84,
-        "code_generation": 0.85,
-        "code_review": 0.78,
-        "creative_writing": 0.84,
-        "analysis": 0.82,
-        "reasoning": 0.74,
-        "function_calling": 0.86,
-        "long_document": 0.82,
-        "general": 0.84
-      }
+      },
+      "long_context_over": 272000,
+      "long_input_cost": 4.0,
+      "long_output_cost": 18.0
     },
     {
       "id": "gpt-5.6-sol",
       "provider": "openai",
       "name": "GPT-5.6 Sol",
-      "input_cost": 4.0,
-      "output_cost": 20.0,
+      "input_cost": 5.0,
+      "output_cost": 30.0,
       "context_window": 1050000,
       "max_output_tokens": 128000,
       "tools": true,
@@ -953,7 +1051,10 @@
         "function_calling": 0.92,
         "long_document": 0.82,
         "general": 0.92
-      }
+      },
+      "long_context_over": 272000,
+      "long_input_cost": 10.0,
+      "long_output_cost": 45.0
     },
     {
       "id": "gpt-6.1-sol",
@@ -991,7 +1092,10 @@
         "function_calling": 0.91,
         "long_document": 0.77,
         "general": 0.91
-      }
+      },
+      "long_context_over": 272000,
+      "long_input_cost": 4.0,
+      "long_output_cost": 15.0
     },
     {
       "id": "gpt-6.2-sol",
@@ -1029,7 +1133,10 @@
         "function_calling": 0.92,
         "long_document": 0.78,
         "general": 0.92
-      }
+      },
+      "long_context_over": 272000,
+      "long_input_cost": 4.0,
+      "long_output_cost": 15.0
     },
     {
       "id": "gpt-5.5",
@@ -1066,7 +1173,10 @@
         "function_calling": 0.92,
         "long_document": 0.88,
         "general": 0.92
-      }
+      },
+      "long_context_over": 272000,
+      "long_input_cost": 10.0,
+      "long_output_cost": 45.0
     },
     {
       "id": "gpt-6-astra",
@@ -1104,7 +1214,10 @@
         "function_calling": 0.93,
         "long_document": 0.79,
         "general": 0.93
-      }
+      },
+      "long_context_over": 272000,
+      "long_input_cost": 20.0,
+      "long_output_cost": 75.0
     },
     {
       "id": "gpt-6.2-astra",
@@ -1142,7 +1255,51 @@
         "function_calling": 0.94,
         "long_document": 0.8,
         "general": 0.94
-      }
+      },
+      "long_context_over": 272000,
+      "long_input_cost": 16.0,
+      "long_output_cost": 60.0
+    },
+    {
+      "id": "gpt-6.3-astra",
+      "provider": "openai",
+      "name": "GPT-6.3 Astra",
+      "input_cost": 8.0,
+      "output_cost": 40.0,
+      "context_window": 1050000,
+      "max_output_tokens": 128000,
+      "tools": true,
+      "tools_api": "responses",
+      "vision": true,
+      "json_mode": true,
+      "latency_ms": 4500,
+      "drop_params": [
+        "temperature",
+        "top_p",
+        "presence_penalty",
+        "frequency_penalty",
+        "logprobs",
+        "top_logprobs"
+      ],
+      "quality": {
+        "simple_qa": 0.94,
+        "conversation": 0.93,
+        "translation": 0.9,
+        "classification": 0.94,
+        "extraction": 0.92,
+        "summarization": 0.91,
+        "code_generation": 0.97,
+        "code_review": 0.91,
+        "creative_writing": 0.87,
+        "analysis": 0.96,
+        "reasoning": 0.97,
+        "function_calling": 0.96,
+        "long_document": 0.8,
+        "general": 0.95
+      },
+      "long_context_over": 272000,
+      "long_input_cost": 16.0,
+      "long_output_cost": 60.0
     }
   ]
 }

@@ -365,6 +365,7 @@ def create_app(
                 tools=req.get("tools"),
                 response_format=req.get("response_format"),
                 max_tokens=req.get("max_completion_tokens") or req.get("max_tokens"),
+                tool_choice=req.get("tool_choice"),
             )
         except RoutingError as exc:
             return _openai_error(400, str(exc))
@@ -416,8 +417,8 @@ def create_app(
                             "routable": m.id in routable,
                             "disabled": not m.enabled,
                             "tools": m.tools,
-                            "input_cost": m.input_cost,
-                            "output_cost": m.output_cost,
+                            "input_cost": m.prices()[0],
+                            "output_cost": m.prices()[1],
                             "cooling_s": cooling.get(m.id),
                         }
                         for m in models

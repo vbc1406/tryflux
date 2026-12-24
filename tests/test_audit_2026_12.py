@@ -98,8 +98,8 @@ def test_unmatched_disable_entry_warns(
 
 
 def test_disable_is_case_insensitive(monkeypatch: pytest.MonkeyPatch, groq_openai: None) -> None:
-    monkeypatch.setenv("FLUX_OS_DISABLE", "GPT-4O")
-    assert not Catalog.load().get("gpt-4o").enabled  # type: ignore[union-attr]
+    monkeypatch.setenv("FLUX_OS_DISABLE", "GPT-5.5")
+    assert not Catalog.load().get("gpt-5.5").enabled  # type: ignore[union-attr]
 
 
 # ── F5/F13: error text is scrubbed of unprefixed keys, explicit keys and hidden characters ───────

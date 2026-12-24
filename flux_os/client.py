@@ -250,6 +250,7 @@ class FluxOS:
             tools=req.get("tools"),
             response_format=req.get("response_format"),
             max_tokens=req.get("max_completion_tokens") or req.get("max_tokens"),
+            tool_choice=req.get("tool_choice"),
         )
         candidates = list(decision.candidates)
         allow = self.reroute_pinned if reroute is None else reroute
@@ -260,6 +261,7 @@ class FluxOS:
                     model="auto",
                     tools=req.get("tools"),
                     response_format=req.get("response_format"),
+                    tool_choice=req.get("tool_choice"),
                 )
                 candidates += [m for m in routed.candidates if m.id != decision.model.id]
             except RoutingError:
