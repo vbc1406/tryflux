@@ -150,6 +150,10 @@ def _retryable(status: int, text: str) -> bool:
                 # "<|channel|>" marker into a tool name; Groq answers 400 for both
                 "model called a tool",
                 "tool call validation failed",
+                # Google answers 400, not 401, for a bad key
+                "invalid auth key",
+                "api key not valid",
+                "api_key_invalid",
             )
         )
     return status not in (499,)

@@ -8,6 +8,8 @@
 - `gpt-5.6-sol` is $5 / $30: its promotional $4 / $20 price ended.
 
 ### Fixed
+- A rejected Google API key (which Google reports as a 400) now reroutes to another provider instead of failing the request.
+- In-process responses accept `model_dump(exclude_none=True)`, as OpenAI SDK objects do.
 - Cost estimates and routing used the short-context price for any request size. Claude Haiku 5.5 (above 100k input tokens), Gemini 3.1 Pro (above 200k) and every OpenAI model (above 272k) now use their long-context price.
 - `gemini-3.8-flash` switches to $1.50 / $7.50 on 2027-01-01 without a catalog update.
 - With `tool_choice` `"required"` or a named tool, `auto` no longer picks models that reject forced tool use.

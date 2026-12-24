@@ -148,8 +148,8 @@ class Obj(dict):
     def __getitem__(self, key: Any) -> Any:
         return _wrap(dict.__getitem__(self, key))
 
-    def model_dump(self) -> dict[str, Any]:
-        return dict(self)
+    def model_dump(self, *, exclude_none: bool = False) -> dict[str, Any]:
+        return {k: v for k, v in self.items() if v is not None or not exclude_none}
 
 
 def _wrap(value: Any) -> Any:
