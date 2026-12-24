@@ -8,6 +8,7 @@
 - `gpt-5.6-sol` is $5 / $30: its promotional $4 / $20 price ended.
 
 ### Fixed
+- A follow-up turn that echoed the model's reasoning text (`reasoning_content`) was rejected by Groq and rerouted. It is now removed before the request is sent.
 - A rejected Google API key (which Google reports as a 400) now reroutes to another provider instead of failing the request.
 - In-process responses accept `model_dump(exclude_none=True)`, as OpenAI SDK objects do.
 - Cost estimates and routing used the short-context price for any request size. Claude Haiku 5.5 (above 100k input tokens), Gemini 3.1 Pro (above 200k) and every OpenAI model (above 272k) now use their long-context price.

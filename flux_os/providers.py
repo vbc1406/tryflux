@@ -112,6 +112,18 @@ def _without_extra_content(message: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+# Reasoning text some providers return on assistant messages. Clients echo it back in history, and
+# strict APIs (Groq included, for its own field) answer 400 to it.
+_REASONING_FIELDS = ("reasoning", "reasoning_content", "reasoning_details")
+_KEEPS_REASONING = {"deepseek", "openrouter", "ollama"}  # these take it back, or need it
+
+
+def _without_reasoning(message: dict[str, Any]) -> dict[str, Any]:
+    if message.get("role") != "assistant" or not any(k in message for k in _REASONING_FIELDS):
+        return message
+    return {k: v for k, v in message.items() if k not in _REASONING_FIELDS}
+
+
 # Google's documented placeholder for function calls Gemini did not generate (history carried over
 # from another model). Without it Gemini 3 answers 400 "Function call is missing a thought_signature".
 GEMINI_FOREIGN_SIGNATURE = "skip_thought_signature_validator"
@@ -241,6 +253,8 @@ class Upstream:
             ]
         if provider.name == "openai" and "max_tokens" in body:
             body.setdefault("max_completion_tokens", body.pop("max_tokens"))
+        if provider.name not in _KEEPS_REASONING:
+            body["messages"] = [_without_reasoning(m) for m in body["messages"]]
         if provider.name != "google":
             body["messages"] = [_without_extra_content(m) for m in body["messages"]]
         else:
