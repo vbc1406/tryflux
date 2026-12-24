@@ -74,7 +74,7 @@ def http(url: str, method: str = "GET", token: str | None = None):
 
 
 def restart_flux(set_name: str) -> pathlib.Path:
-    subprocess.run(["pkill", "-f", "flux-os serve"], check=False)
+    subprocess.run(["pkill", "-f", "flux[-_]os serve"], check=False)
     for _ in range(50):  # wait until the old server has released the port
         try:
             http("http://127.0.0.1:8000/health")
