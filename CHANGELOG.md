@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-12-24)
 
 ### Removed
 - **Breaking:** the `cheap` mode (`flux-cheap`, `auto:cheap`, `X-Flux-Mode: cheap`, `FLUX_OS_DEFAULT_MODE=cheap`, `--mode cheap`). It lowered the quality bar, and in a live agent benchmark it often emailed the wrong person. Use `auto`, which already picks the cheapest model that clears the bar. For lower cost, `FLUX_OS_QUALITY_OFFSET` shifts the bar.
